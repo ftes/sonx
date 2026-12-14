@@ -212,6 +212,18 @@ defmodule Sonx.Parser.ChordParserTest do
   end
 
   describe "edge cases" do
+    test "bass-only chords and optional chords use the same notation as their roots" do
+      for chord <- ~w[/F# /Sol /b3 /vi (Am7/G) (Reb/Sol) (5/1) (V/vi)] do
+        assert chord |> ChordParser.parse!() |> Chord.to_string() == chord
+      end
+    end
+
+    test "rejects mixed notations, malformed extensions and trailing text" do
+      for token <- ~w[C/1 I/F Do/E 1/vi C/ / C/G/B F() F(9 F) (C (G))] ++ ["C G", "G7!"] do
+        assert ChordParser.parse(token) == nil
+      end
+    end
+
     test "returns nil for empty string" do
       assert ChordParser.parse("") == nil
     end

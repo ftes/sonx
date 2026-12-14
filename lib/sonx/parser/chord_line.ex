@@ -18,30 +18,24 @@ defmodule Sonx.Parser.ChordLine do
             |> Enum.into(MapSet.new(@extra_suffixes))
 
   @rhythm ~w(/ | - x)
-  @type position :: {String.t(), non_neg_integer()}
-  @type row :: {:chords, nonempty_list(position()), String.t() | nil} | {:lyrics, String.t()}
+  @type cell :: {String.t(), non_neg_integer()}
+  @type row :: {:chords, nonempty_list(cell()), String.t() | nil} | {:lyrics, String.t()}
 
-  @doc "Classifies a content line, retaining the original tokens and their grapheme columns."
+  @doc "Classifies a content line, retaining each chord and the width of its cell."
   @spec parse(String.t()) :: row()
   def parse(line) do
-    {tokens, _column} =
-      Regex.scan(~r/\G(\s*)(\S+)/u, line, capture: :all_but_first)
-      |> Enum.map_reduce(0, fn [space, token], column ->
-        start = column + String.length(space)
-        {{token, start}, start + String.length(token)}
-      end)
+    # A chord owns the space up to the next chord. Initial whitespace is
+    # an empty chord over the pickup, measured in the same units as the lyrics.
+    cells = for [span, chord] <- Regex.scan(~r/(\S+|^)\s*/u, line), do: {chord, String.length(span)}
+    {cells, repeat} = split_repeat(cells)
+    chords = for {token, _} <- cells, token != "" and token not in @rhythm, do: token
 
-    {positions, repeat} = split_repeat(tokens)
-
-    if Enum.any?(positions, fn {token, _} -> token not in @rhythm end) and
-         Enum.all?(positions, fn {token, _} -> token in @rhythm or chord?(token) end) do
-      {:chords, positions, repeat}
+    if chords != [] and Enum.all?(chords, &chord?/1) do
+      {:chords, cells, repeat}
     else
       {:lyrics, line}
     end
   end
-
-  defp split_repeat([]), do: {[], nil}
 
   defp split_repeat(tokens) do
     {last, _} = List.last(tokens)
@@ -77,22 +71,22 @@ defmodule Sonx.Parser.ChordLine do
   @spec pair([row() | Tag.t() | []]) :: [[ChordLyricsPair.t()] | Tag.t()]
   def pair([]), do: []
 
-  def pair([{:chords, [{_, first} | _] = chords, repeat}, {:lyrics, lyrics} | rest]) do
-    positions = if first > 0, do: [{"", 0} | chords], else: chords
-    [align(positions, lyrics, repeat) | pair(rest)]
+  def pair([{:chords, cells, repeat}, {:lyrics, lyrics} | rest]) do
+    [align(cells, lyrics, repeat) | pair(rest)]
   end
 
-  def pair([{:chords, chords, repeat} | rest]), do: [align(chords, "", repeat) | pair(rest)]
+  def pair([{:chords, cells, repeat} | rest]), do: [align(cells, "", repeat) | pair(rest)]
   def pair([{:lyrics, lyrics} | rest]), do: [[ChordLyricsPair.new("", lyrics)] | pair(rest)]
   def pair([boundary | rest]), do: [boundary | pair(rest)]
+
+  defp align([{"", _} | rest], "", repeat), do: align(rest, "", repeat)
 
   defp align([{chord, _}], lyrics, repeat) do
     [ChordLyricsPair.new(chord, append_repeat(lyrics, repeat))]
   end
 
-  defp align([{chord, column} | rest], lyrics, repeat) do
-    [{_, next_column} | _] = rest
-    {fragment, remaining} = String.split_at(lyrics, next_column - column)
+  defp align([{chord, width} | rest], lyrics, repeat) do
+    {fragment, remaining} = String.split_at(lyrics, width)
     [ChordLyricsPair.new(chord, fragment) | align(rest, remaining, repeat)]
   end
 

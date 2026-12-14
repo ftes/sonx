@@ -97,6 +97,7 @@ defmodule Sonx.Parser.ChordLineTest do
     song = Sonx.parse!(format, "  Am    G   X12  \nOh hello world")
     assert Sonx.format(:chord_pro, song) == "Oh[Am] hello[G] world X12"
     assert pairs(format, "C     G x2\nHey") == [{"C", "Hey"}, {"G", "x2"}]
+    assert pairs(format, "   C   G x2") == [{"C", ""}, {"G", "x2"}]
   end
 
   test "counts graphemes in both lines and transposes Unicode accidentals", %{format: format} do
