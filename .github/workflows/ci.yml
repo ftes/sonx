@@ -16,7 +16,7 @@ env:
 jobs:
   check:
     name: ${{ matrix.lane == 'newest' && 'Lint and test' || 'Test oldest supported Elixir and dependencies' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -49,20 +49,20 @@ jobs:
 
   integration:
     name: Integration tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-      - uses: typst-community/setup-typst@48aeee7543d37f01afd1ffb27307dc277387ba13 # v4
-      - uses: zauguin/install-texlive@fa045554710d6b4e26d4fe1bb398e2f8cf21ce95 # v4
+      - uses: typst-community/setup-typst@fbac17edf51dfb2f55acc53e0519c58fc4c9f597 # v5.3.3
+      - uses: zauguin/install-texlive@fa045554710d6b4e26d4fe1bb398e2f8cf21ce95 # v4.5.1
         with:
           packages: latex latex-bin songs collection-fontsrecommended
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: chordpro-${{ runner.os }}-ubuntu24-v1
+          key: chordpro-${{ runner.os }}-ubuntu26-v1
           path: ~/perl5
       - name: Install ChordPro
         run: |
@@ -78,7 +78,7 @@ jobs:
     name: Publish to Hex and GitHub
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [check, integration]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 360
     permissions:
@@ -98,7 +98,7 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME"
           awk -v v="$version" '/^## /{if (f) exit; f = ($2 == "[" v "]"); next} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           cache: false
       - name: Publish to Hex and wait for approval
