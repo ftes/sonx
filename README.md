@@ -9,6 +9,10 @@ An Elixir rewrite of [ChordSheetJS](https://github.com/martijnversluis/ChordShee
 
 [![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fsonx%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd) | [Interactive demo](notebooks/demo.livemd)
 
+[Try the Typst preview in Livebook](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fsonx%2Fblob%2Fmain%2Fnotebooks%2Ftypst.livemd).
+Edit a song, transpose it and download a PDF. This [prototype](notebooks/typst.livemd)
+loads Typst WebAssembly in your browser; no local Typst installation is needed.
+
 ## Supported formats
 
 **Input (parsers):**

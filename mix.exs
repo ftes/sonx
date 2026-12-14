@@ -60,7 +60,7 @@ defmodule Sonx.MixProject do
   defp docs do
     [
       main: "readme",
-      extras: ["README.md", "notebooks/demo.livemd", "CHANGELOG.md"],
+      extras: ["README.md", "notebooks/demo.livemd", "notebooks/typst.livemd", "CHANGELOG.md"],
       source_ref: "v#{@version}",
       groups_for_modules: [
         "Public API": [Sonx, Sonx.Chord, Sonx.Key],

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Livebook prototype for previewing and downloading chord sheets with Typst WebAssembly.
+
 ### Fixed
 - The Livebook demo uses Sonx 0.2, includes Typst output and runs its examples independently of the converter form.
 
