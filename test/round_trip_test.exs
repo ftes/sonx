@@ -7,19 +7,11 @@ defmodule Sonx.RoundTripTest do
 
   use ExUnit.Case, async: true
 
-  # {format_atom, fixture_dir, file_glob}
-  @formats [
-    {:chord_pro, "test/support/fixtures/chord_pro", "*.cho"},
-    {:chords_over_words, "test/support/fixtures/chords_over_words", "*.txt"},
-    {:ultimate_guitar, "test/support/fixtures/ultimate_guitar", "{simple,edge_cases}.txt"},
-    {:typst, "test/support/fixtures/typst", "*.typ"},
-    {:latex_songs, "test/support/fixtures/latex_songs", "*.tex"}
-  ]
+  alias Sonx.Fixtures
 
   # --- Same-format: input == format(parse(input)) ---
 
-  for {format, dir, glob} <- @formats,
-      fixture <- Path.wildcard(Path.join(dir, glob)) do
+  for {format, fixture} <- Fixtures.all() do
     basename = Path.basename(fixture)
 
     test "same-format #{format}/#{basename}: input == format(parse(input))" do
@@ -33,9 +25,8 @@ defmodule Sonx.RoundTripTest do
 
   # --- Cross-format: format_b is idempotent after parse_a ---
 
-  for {source_format, dir, glob} <- @formats,
-      fixture <- Path.wildcard(Path.join(dir, glob)),
-      {target_format, _, _} <- @formats,
+  for {source_format, fixture} <- Fixtures.all(),
+      target_format <- Fixtures.formats(),
       source_format != target_format do
     basename = Path.basename(fixture)
 

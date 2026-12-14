@@ -3,17 +3,24 @@ defprotocol Sonx.Evaluatable do
   Protocol for items that can be evaluated against metadata (Ternary and Literal).
   """
 
-  @doc "Evaluates the item against the given metadata."
+  @doc "Evaluates the item, joining multiple values with a comma and space."
+  @spec evaluate(t(), Sonx.ChordSheet.Metadata.t()) :: String.t()
+  def evaluate(item, metadata)
+
+  @doc "Evaluates the item using a custom separator for multiple values."
   @spec evaluate(t(), Sonx.ChordSheet.Metadata.t(), String.t()) :: String.t()
-  def evaluate(item, metadata, separator \\ ", ")
+  def evaluate(item, metadata, separator)
 end
 
 defimpl Sonx.Evaluatable, for: Sonx.ChordSheet.Literal do
-  def evaluate(%{string: string}, _metadata, _separator), do: string
+  def evaluate(%{string: string}, _metadata), do: string
+  def evaluate(item, metadata, _separator), do: evaluate(item, metadata)
 end
 
 defimpl Sonx.Evaluatable, for: Sonx.ChordSheet.Ternary do
-  alias Sonx.ChordSheet.{Literal, Metadata, Ternary}
+  alias Sonx.ChordSheet.{Metadata, Ternary}
+
+  def evaluate(item, metadata), do: evaluate(item, metadata, ", ")
 
   def evaluate(%Ternary{variable: nil}, _metadata, _separator) do
     ""
@@ -37,13 +44,8 @@ defimpl Sonx.Evaluatable, for: Sonx.ChordSheet.Ternary do
     end
   end
 
-  defp evaluate_expressions([], _metadata, _separator), do: ""
-
   defp evaluate_expressions(expressions, metadata, separator) do
-    Enum.map_join(expressions, "", fn
-      %Ternary{} = t -> Sonx.Evaluatable.evaluate(t, metadata, separator)
-      %Literal{} = l -> Sonx.Evaluatable.evaluate(l, metadata, separator)
-    end)
+    Enum.map_join(expressions, &Sonx.Evaluatable.evaluate(&1, metadata, separator))
   end
 
   defp value_to_string(value, separator) when is_list(value), do: Enum.join(value, separator)

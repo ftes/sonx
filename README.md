@@ -1,5 +1,9 @@
 # Sonx
 
+[![CI](https://github.com/ftes/sonx/actions/workflows/ci.yml/badge.svg)](https://github.com/ftes/sonx/actions/workflows/ci.yml)
+[![Hex](https://img.shields.io/hexpm/v/sonx.svg)](https://hex.pm/packages/sonx)
+[![HexDocs](https://img.shields.io/badge/docs-HexDocs-blue)](https://hexdocs.pm/sonx/)
+
 Elixir library for parsing and formatting chord sheets.
 An Elixir rewrite of [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) (v14).
 
@@ -49,7 +53,7 @@ Add `sonx` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:sonx, "~> 0.1"}
+    {:sonx, "~> 0.1.0"}
   ]
 end
 ```
@@ -160,7 +164,12 @@ All parsers produce a `Sonx.ChordSheet.Song` struct (the intermediate representa
 All formatters consume one. This makes it easy to mix and match any input format
 with any output format, and to apply transformations (transpose, key change) in between.
 
-See the `Sonx` module documentation for the full API reference.
+See the [`Sonx` module documentation](https://hexdocs.pm/sonx/Sonx.html) for the full API reference.
+
+## Contributing
+
+Run `mix setup`, then `mix check`. See [Contributing](https://github.com/ftes/sonx/blob/main/CONTRIBUTING.md)
+for the supported toolchains, integration tests and release process.
 
 ## License
 

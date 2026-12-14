@@ -10,13 +10,12 @@ defmodule Sonx.MixProject do
       name: "Sonx",
       version: @version,
       elixir: "~> 1.19",
-      start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
       aliases: aliases(),
       description: description(),
       package: package(),
       docs: docs(),
-      homepage_url: @source_url,
       source_url: @source_url,
       dialyzer: [
         plt_local_path: "priv/plts/project.plt",
@@ -27,11 +26,23 @@ defmodule Sonx.MixProject do
   end
 
   def cli do
-    [preferred_envs: [precommit: :test, "test.integration": :test]]
+    [
+      preferred_envs: [
+        setup: :test,
+        format: :test,
+        lint: :test,
+        check: :test,
+        precommit: :test,
+        "test.integration": :test
+      ]
+    ]
   end
 
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
   defp description do
-    "Elixir library for parsing and formatting chord sheets in ChordPro, ChordsOverWords, and UltimateGuitar formats."
+    "Parse, transpose and format chord sheets in ChordPro, plain text, Ultimate Guitar, HTML, Typst and LaTeX."
   end
 
   defp package do
@@ -39,7 +50,7 @@ defmodule Sonx.MixProject do
       licenses: ["GPL-3.0-or-later"],
       links: %{
         "GitHub" => @source_url,
-        "Changelog" => "#{@source_url}/blob/main/CHANGELOG.md"
+        "Changelog" => "https://hexdocs.pm/sonx/#{@version}/changelog.html"
       },
       files: ~w(lib mix.exs README.md LICENSE.md CHANGELOG.md)
     ]
@@ -49,7 +60,6 @@ defmodule Sonx.MixProject do
     [
       main: "readme",
       extras: ["README.md", "notebooks/demo.livemd", "CHANGELOG.md"],
-      source_url: @source_url,
       source_ref: "v#{@version}",
       groups_for_modules: [
         "Public API": [Sonx, Sonx.Chord, Sonx.Key],
@@ -67,12 +77,23 @@ defmodule Sonx.MixProject do
 
   defp aliases do
     [
-      precommit: [
+      setup: ["deps.get"],
+      lint: [
+        "format --check-formatted",
+        "deps.unlock --check-unused",
         "compile --warnings-as-errors",
-        "test",
         "credo --strict",
-        "dialyzer"
+        "docs --warnings-as-errors",
+        # Compile only what Hex ships, with the locked dependencies from setup.
+        "cmd rm -rf tmp/hex-package",
+        "cmd mix hex.build --unpack --output tmp/hex-package",
+        "cmd cp mix.lock tmp/hex-package/",
+        "cmd --cd tmp/hex-package ln -s ../../deps deps",
+        "cmd --cd tmp/hex-package env MIX_ENV=prod mix compile --warnings-as-errors",
+        "dialyzer --format github --format dialyxir"
       ],
+      check: ["lint", "test --warnings-as-errors"],
+      precommit: ["check"],
       "test.integration": ["test --only integration --warnings-as-errors"]
     ]
   end
@@ -87,7 +108,7 @@ defmodule Sonx.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:quokka, "~> 2.12", only: [:dev, :test], runtime: false},
-      {:ex_doc, "~> 0.35", only: :dev, runtime: false}
+      {:ex_doc, "~> 0.35", only: [:dev, :test], runtime: false}
     ]
   end
 end

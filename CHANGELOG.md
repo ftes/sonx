@@ -5,11 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
 ### Added
 - `Sonx.chord_diagrams/2` — generates format-specific chord diagram markup for injection into raw text (e.g. passthrough mode in sonx_book). Supports `:latex_songs` (list of chord names) and `:typst` (keyword options).
 - Integration tests (`mix test.integration`) — verify that generated Typst, LaTeX, and ChordPro output actually compiles with real tools (typst, pdflatex, chordpro)
 
 ### Fixed
+- Compile without protocol deprecation warnings on Elixir 1.20.
 - Chords over words and Ultimate Guitar: preserve chord alignment with Unicode and trailing repeats, recognize extended chords and rhythm marks, and keep lines like `Go Go Go` and `2024` as lyrics.
 - Chords over words: preserve embedded directives immediately after chord lines.
 - Chord parsing: recognize Unicode accidentals on roots and bass notes, and keep the correct mode for major extensions and Roman numerals.

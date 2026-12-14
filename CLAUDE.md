@@ -4,8 +4,11 @@ Elixir port of [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) (
 
 ## Commands
 
-- `mix precommit` — runs compile (warnings-as-errors), test, credo --strict, dialyzer
-- `mix test`
+- `mix setup` — fetch dependencies
+- `mix check` — lint and test, as in GitHub Actions (`mix precommit` is an alias)
+- `mix lint` — format check, dependencies, compile, strict Credo, docs, Hex package build and Dialyzer
+- `mix test` — doctests, unit, round-trip and property tests
+- `mix test.integration` — compile PDFs with Typst, LaTeX and ChordPro (see `CONTRIBUTING.md`)
 - `mix format` — uses Quokka plugin
 - `mix credo --strict` — zero issues expected
 
@@ -36,7 +39,7 @@ All parsers produce a `Sonx.ChordSheet.Song` struct. All formatters consume one.
 ### Key design decisions
 
 - **TypedStruct** for all structs
-- **NimbleParsec** for ChordPro and individual chords. Plain-text chord lines use `Chord.parse/1` with a stricter suffix vocabulary.
+- **NimbleParsec** for individual chords. Plain-text chord lines use `Chord.parse/1` with a stricter suffix vocabulary.
 - **Protocols** (`Renderable`, `Evaluatable`) for item polymorphism instead of JS duck typing
 - **Behaviours** (`Sonx.Parser`, `Sonx.Formatter`) as lightweight contracts
 - **`Key.accidental` is nullable** (`nil` = no accidental, matching JS `null`). Do NOT use `:natural` as a default — that was a bug we fixed. The `Scales.grade_to_note` fallback order is: `accidental → :natural → preferred_accidental → :sharp`
