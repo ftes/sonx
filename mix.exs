@@ -120,13 +120,13 @@ defmodule Sonx.MixProject do
       {:nimble_parsec, "~> 1.4"},
       {:nimble_options, "~> 1.1"},
       {:jason, "~> 1.4"},
-      {:typedstruct, "~> 0.5"},
+      {:typedstruct, "~> 0.5 or ~> 0.6"},
       {:stream_data, "~> 1.4", only: :test},
       {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:quokka, "~> 2.12", only: [:dev, :test], runtime: false},
-      {:ex_doc, "~> 0.35", only: [:dev, :test], runtime: false}
+      {:ex_doc, "~> 0.35 or ~> 0.40", only: [:dev, :test], runtime: false}
     ]
   end
 end
