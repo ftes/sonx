@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Integration tests (`mix test.integration`) — verify that generated Typst, LaTeX, and ChordPro output actually compiles with real tools (typst, pdflatex, chordpro)
 
 ### Fixed
+- Chords over words and Ultimate Guitar: preserve chord alignment with Unicode and trailing repeats, recognize extended chords and rhythm marks, and keep lines like `Go Go Go` and `2024` as lyrics.
+- Chords over words: preserve embedded directives immediately after chord lines.
+- Chord parsing: recognize Unicode accidentals on roots and bass notes, and keep the correct mode for major extensions and Roman numerals.
 - Typst formatter: escape `#` as `\#` inside chord brackets so sharp chords like `[D/F#]` no longer break Typst compilation
 - LaTeX songs formatter: use `\textnote` instead of `\textcomment` (which doesn't exist in the songs package)
 - LaTeX songs formatter: map bridge/tab/grid/part sections to `\beginverse`/`\endverse`

@@ -25,6 +25,7 @@ All parsers produce a `Sonx.ChordSheet.Song` struct. All formatters consume one.
 - `Sonx.Chord` — chord (root key + bass key + suffix), delegates to Key for operations
 - `Sonx.Scales` — chromatic scale lookup tables (grade ↔ note mappings)
 - `Sonx.Parser.*` — `ChordProParser`, `ChordsOverWordsParser`, `UltimateGuitarParser`, `TypstParser`, `LatexSongsParser`, `ChordParser`
+- `Sonx.Parser.ChordLine` — shared plain-text chord detection and lyric alignment for ChordsOverWords and Ultimate Guitar
 - `Sonx.Formatter.*` — `TextFormatter`, `ChordProFormatter`, `ChordsOverWordsFormatter`, `UltimateGuitarFormatter`, `HtmlDivFormatter`, `HtmlTableFormatter`, `LatexSongsFormatter`, `TypstFormatter`, `Html` (shared)
 - `Sonx.ChordDiagrams` — guitar chord name → fret position lookup (used by LaTeX/Typst formatters with `:chord_diagrams` option)
 - `Sonx.SongBuilder` — builds Song structs during parsing
@@ -35,7 +36,7 @@ All parsers produce a `Sonx.ChordSheet.Song` struct. All formatters consume one.
 ### Key design decisions
 
 - **TypedStruct** for all structs
-- **NimbleParsec** for ChordPro and ChordsOverWords parsers (mirrors JS Peggy grammars)
+- **NimbleParsec** for ChordPro and individual chords. Plain-text chord lines use `Chord.parse/1` with a stricter suffix vocabulary.
 - **Protocols** (`Renderable`, `Evaluatable`) for item polymorphism instead of JS duck typing
 - **Behaviours** (`Sonx.Parser`, `Sonx.Formatter`) as lightweight contracts
 - **`Key.accidental` is nullable** (`nil` = no accidental, matching JS `null`). Do NOT use `:natural` as a default — that was a bug we fixed. The `Scales.grade_to_note` fallback order is: `accidental → :natural → preferred_accidental → :sharp`
@@ -63,6 +64,7 @@ The ChordSheetJS source is at `ChordSheetJS/` (git submodule). Key files for cro
 | `UltimateGuitarParser` | `src/parser/ultimate_guitar_parser.ts` |
 | `LatexSongsParser` | _(no JS reference — original feature)_ |
 | `ChordParser` | `src/parser/chord/base_grammar.pegjs` |
+| `ChordLine` | `src/normalize_mappings/suffix-mapping.txt` (copied verbatim to `lib/sonx/parser/` for Hex builds) |
 | `SongBuilder` | `src/song_builder.ts` |
 | `TextFormatter` | `src/formatter/text_formatter.ts` |
 | `ChordProFormatter` | `src/formatter/chord_pro_formatter.ts` |

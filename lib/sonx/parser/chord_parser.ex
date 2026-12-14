@@ -12,7 +12,7 @@ defmodule Sonx.Parser.ChordParser do
 
   # --- Helpers / Building blocks ---
 
-  accidental = ascii_char([?#, ?b]) |> map({__MODULE__, :char_to_accidental, []})
+  accidental = utf8_char([?#, ?b, ?♯, ?♭]) |> map({__MODULE__, :char_to_accidental, []})
 
   # Quality: m (not followed by 'a' for 'maj'), dim, aug, sus4, sus2, sus, or empty
   quality =
@@ -232,8 +232,8 @@ defmodule Sonx.Parser.ChordParser do
   # --- Reducer / mapper functions (must be public for NimbleParsec) ---
 
   @doc false
-  def char_to_accidental(?#), do: :sharp
-  def char_to_accidental(?b), do: :flat
+  def char_to_accidental(char) when char in [?#, ?♯], do: :sharp
+  def char_to_accidental(char) when char in [?b, ?♭], do: :flat
 
   @doc false
   def wrap_parens(chars) do
@@ -335,7 +335,8 @@ defmodule Sonx.Parser.ChordParser do
   end
 
   defp resolve_key(root_str, accidental, chord_type, suffix) do
-    minor_marker = if suffix_starts_with_minor?(suffix), do: "m", else: ""
+    # Numeral keys encode their mode in the case of the root (IV vs iv).
+    minor_marker = if chord_type != :numeral and suffix_starts_with_minor?(suffix), do: "m", else: ""
 
     key_string = build_key_string(root_str, accidental, chord_type) <> minor_marker
 
@@ -372,6 +373,8 @@ defmodule Sonx.Parser.ChordParser do
   end
 
   defp suffix_starts_with_minor?(nil), do: false
+  defp suffix_starts_with_minor?("madd" <> _), do: true
+  defp suffix_starts_with_minor?("ma" <> _), do: false
   defp suffix_starts_with_minor?(s), do: String.starts_with?(s, "m")
 
   # Remove leading "m" from suffix when the root key is already minor

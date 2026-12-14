@@ -11,7 +11,7 @@ defmodule Sonx.RoundTripTest do
   @formats [
     {:chord_pro, "test/support/fixtures/chord_pro", "*.cho"},
     {:chords_over_words, "test/support/fixtures/chords_over_words", "*.txt"},
-    {:ultimate_guitar, "test/support/fixtures/ultimate_guitar", "simple.txt"},
+    {:ultimate_guitar, "test/support/fixtures/ultimate_guitar", "{simple,edge_cases}.txt"},
     {:typst, "test/support/fixtures/typst", "*.typ"},
     {:latex_songs, "test/support/fixtures/latex_songs", "*.tex"}
   ]
@@ -71,9 +71,6 @@ defmodule Sonx.RoundTripTest do
     # when a comment line (e.g. "Repeat Chorus") precedes them
     |> ensure_blank_line_before_sections()
     |> ensure_blank_line_after_comments()
-    # Lyrics starting with chord-like words (A-G) are ambiguous:
-    # "A breath from God" re-parses as chords A + G over different lyrics
-    |> normalize_ambiguous_chord_lyrics()
   end
 
   defp normalize(:ultimate_guitar, str) do
@@ -83,8 +80,6 @@ defmodule Sonx.RoundTripTest do
     |> normalize_chord_line_spacing()
     # Duplicate section headers from Typst numbered sections: [Verse 1]\n\n[Verse]
     |> collapse_duplicate_section_headers()
-    # Same chord/lyric ambiguity as CoW
-    |> normalize_ambiguous_chord_lyrics()
   end
 
   defp normalize(:typst, str) do
@@ -174,46 +169,6 @@ defmodule Sonx.RoundTripTest do
     else
       strip_comment_lines(rest, [line | acc])
     end
-  end
-
-  # When a chord line is followed by a lyrics line starting with a chord-like word
-  # (single letter A-G), the CoW/UG parser may reinterpret the lyrics as chords.
-  # Example: "G  D" / "A breath from God" → re-parses "A" and "G" as chords.
-  # Normalize by replacing both lines with just the content words (no positioning).
-  defp normalize_ambiguous_chord_lyrics(str) do
-    chord_pattern = ~r/^[A-G][b#]?(?:m|min|maj|dim|aug|sus|add|dom|[0-9]|\/[A-G])*$/
-
-    str
-    |> String.split("\n")
-    |> merge_ambiguous_pairs(chord_pattern, [])
-    |> Enum.join("\n")
-  end
-
-  defp merge_ambiguous_pairs([], _pattern, acc), do: Enum.reverse(acc)
-
-  defp merge_ambiguous_pairs([chord_line, lyrics_line | rest], pattern, acc) do
-    chord_tokens = String.split(chord_line)
-    chord_line? = chord_tokens != [] and Enum.all?(chord_tokens, &Regex.match?(pattern, &1))
-
-    lyrics_first_word =
-      case String.split(lyrics_line, ~r/\s+/, parts: 2) do
-        [word | _] -> word
-        _ -> ""
-      end
-
-    ambiguous? = chord_line? and Regex.match?(~r/^[A-G]$/, lyrics_first_word)
-
-    if ambiguous? do
-      # Drop both lines — chord/lyric boundary is fundamentally ambiguous
-      # when lyrics start with a chord-like letter (A-G)
-      merge_ambiguous_pairs(rest, pattern, acc)
-    else
-      merge_ambiguous_pairs([lyrics_line | rest], pattern, [chord_line | acc])
-    end
-  end
-
-  defp merge_ambiguous_pairs([line | rest], pattern, acc) do
-    merge_ambiguous_pairs(rest, pattern, [line | acc])
   end
 
   # Ensure blank line before section headers (Verse, Chorus, etc.).

@@ -83,6 +83,7 @@ defmodule Sonx.MixProject do
       {:nimble_options, "~> 1.1"},
       {:jason, "~> 1.4"},
       {:typedstruct, "~> 0.5"},
+      {:stream_data, "~> 1.4", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:quokka, "~> 2.12", only: [:dev, :test], runtime: false},

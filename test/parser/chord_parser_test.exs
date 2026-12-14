@@ -70,7 +70,14 @@ defmodule Sonx.Parser.ChordParserTest do
 
     test "parses major 7" do
       chord = ChordParser.parse!("Cmaj7")
+      refute Chord.minor?(chord)
       assert chord.suffix =~ "maj7"
+    end
+
+    test "distinguishes minor add from major and reads Unicode bass accidentals" do
+      chord = ChordParser.parse!("F♯madd9/B♭")
+      assert Chord.minor?(chord)
+      assert Chord.to_string(chord) == "F#madd9/Bb"
     end
 
     test "parses add9" do
@@ -146,6 +153,11 @@ defmodule Sonx.Parser.ChordParserTest do
   end
 
   describe "numeral chords" do
+    test "the numeral determines the mode even when the suffix starts with m" do
+      assert %{root: %Key{minor: false}, suffix: "maj7"} = ChordParser.parse!("Imaj7")
+      assert %{root: %Key{minor: true}, suffix: "maj7"} = ChordParser.parse!("ivmaj7")
+    end
+
     test "parses IV" do
       chord = ChordParser.parse!("IV")
       assert chord.root.type == :numeral

@@ -30,6 +30,18 @@ An Elixir rewrite of [ChordSheetJS](https://github.com/martijnversluis/ChordShee
 | LaTeX ([songs](http://songs.sourceforge.net/) package) | `:latex_songs` |
 | Typst/[conchord](https://typst.app/universe/package/conchord/) | `:typst` |
 
+### Chord lines in plain text
+
+Chords over words and Ultimate Guitar use the same rule: every word on a chord
+line must be recognized. A single unknown word keeps the whole line as lyrics.
+Use capitalized note names (`Am`, `Re`) or scale degrees (`vi`, `5/1`).
+`NC` and `N.C.` count as chords. Rhythm marks (`|`, `/`, `-`, `x`) can
+accompany chords. A trailing repeat such as `x2` is appended to the last
+lyric fragment without moving the chords.
+
+Some lyrics, such as `I Am`, consist entirely of valid chords. Sonx reads
+these as chords. Use ChordPro (`[G]I Am`) to make the distinction explicit.
+
 ## Installation
 
 Add `sonx` to your list of dependencies in `mix.exs`:
