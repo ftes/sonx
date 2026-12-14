@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Interactive Livebook with a compact Typst preview, editable examples, live transposition and PDF downloads.
+- Livebook examples for rendering HTML and an interactive editor with HTML and Typst previews, live transposition and PDF downloads.
 
 ### Fixed
 - The Livebook demo uses Sonx 0.2 and runs its examples independently of the converter form.

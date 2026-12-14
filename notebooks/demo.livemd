@@ -3,6 +3,80 @@
 ```elixir
 Mix.install([{:sonx, "~> 0.2.0"}, {:kino, "~> 0.19.1"}])
 
+sheet_style = """
+.chord-sheet { font: 17px/1.5 Georgia, serif; color: #173c3e; background: #f4f7f6;
+               border-radius: 10px; padding: 14px 20px; overflow-x: auto; }
+.chord { font: bold 15px/1.5 system-ui; color: #126962; }
+.lyrics { white-space: pre; }
+.paragraph:last-child { margin-bottom: 0; }
+"""
+
+Kino.nothing()
+```
+
+## Put chords above the lyrics
+
+In ChordPro, put each chord in brackets just before the syllable where it
+starts. Evaluate this cell to see the result as HTML.
+
+```elixir
+verse_source = """
+[C]Last boat [G/B]leaves at nine
+[Am]Your hand [F]slips in mine
+"""
+
+verse = Sonx.parse!(:chord_pro, "{key: C}\n" <> verse_source)
+html = Sonx.format(:html_div, verse)
+css = Sonx.Formatter.HtmlDivFormatter.css_string() <> sheet_style
+Kino.HTML.new("<style>#{css}</style>#{html}")
+```
+
+## Compare two keys
+
+Try the same verse in D major and B♭ major. Watch both notes of `G/B`:
+in D it becomes `A/C♯`, and in B♭ it becomes `F/A`. Change either key below
+and evaluate the cell again.
+
+```elixir
+sheets =
+  for key <- ["D", "Bb"] do
+    song = Sonx.change_key(verse, key)
+    html = Sonx.format(:html_div, song, unicode_accidentals: true)
+    Kino.HTML.new("<style>#{css}</style>#{html}")
+  end
+
+Kino.Layout.grid(sheets, columns: 2)
+```
+
+## Start with plain text
+
+Already have chords on a line above the words? Sonx uses their positions to
+pair them with lyrics. Try moving `G7` a few spaces to the right, then
+evaluate the cell again. This time the HTML uses a table instead of flexbox.
+
+```elixir
+chorus = Sonx.parse!(:chords_over_words, """
+F         G7        C
+Hold that light for me
+""")
+
+table_css = Sonx.Formatter.HtmlTableFormatter.css_string() <> sheet_style
+table = Sonx.format(:html_table, chorus)
+Kino.HTML.new("<style>#{table_css}</style>#{table}")
+```
+
+## Build an interactive song editor
+
+The next cell defines the editor. To skip the implementation, jump to
+**Find a comfortable key** in the notebook outline and evaluate the cell
+there. Livebook runs the earlier cells for you.
+
+The Typst preview downloads [Typst.ts](https://github.com/Myriad-Dreamin/typst.ts),
+its WebAssembly modules and fonts from jsDelivr, and
+[conchord](https://typst.app/universe/package/conchord/) from the Typst registry.
+You don't need to install Typst.
+
+```elixir
 defmodule RehearsalRoom do
   use Kino.JS
   use Kino.JS.Live
@@ -18,7 +92,9 @@ defmodule RehearsalRoom do
   end
 
   @impl true
-  def handle_connect(ctx), do: {:ok, ctx.assigns.examples, ctx}
+  def handle_connect(ctx) do
+    {:ok, %{examples: ctx.assigns.examples, css: Sonx.Formatter.HtmlDivFormatter.css_string()}, ctx}
+  end
 
   @impl true
   def handle_event("arrange", params, ctx) do
@@ -99,7 +175,7 @@ defmodule RehearsalRoom do
       };
     }
 
-    export function init(ctx, examples) {
+    export function init(ctx, { examples, css }) {
       ctx.root.innerHTML = `
         <style>
           .room {font:14px/1.5 system-ui;color:#173c3e;background:#f4f7f6;
@@ -121,6 +197,8 @@ defmodule RehearsalRoom do
                   overflow:auto;min-height:80px}
           .paper img {width:min(100%,340px);background:white;box-shadow:0 2px 6px #173c3e26}
           .paper img:not([hidden]) {display:block;margin:auto}
+          .paper iframe {width:100%;height:315px;border:0;background:white}
+          .expanded iframe {height:615px}
           .expanded .paper {max-height:650px;grid-column:1/-1}
           .expanded img {width:min(100%,680px)}
           .expanded textarea {height:140px}
@@ -141,10 +219,16 @@ defmodule RehearsalRoom do
           </div>
           <div class="panes">
             <textarea spellcheck="false" aria-label="Original song"></textarea>
-            <div class="paper"><img hidden alt="Chord sheet at the selected transposition"></div>
+            <div class="paper">
+              <img hidden alt="Chord sheet at the selected transposition">
+              <iframe hidden sandbox title="HTML chord sheet"></iframe>
+            </div>
           </div>
           <output></output>
           <div class="row" style="margin:10px 0">
+            <select id="preview" aria-label="Preview format">
+              <option>Typst</option><option>HTML</option>
+            </select>
             <button type="button" aria-expanded="false">Expand preview</button>
             <span role="status">Loading Typst…</span>
             <a hidden download="song.pdf">Download PDF</a>
@@ -159,6 +243,13 @@ defmodule RehearsalRoom do
       const status = get("span"), image = get("img"), link = get("a");
       const input = get("textarea"), format = get("select"), shift = get("#shift");
       const output = get("details select"), diagrams = get("input[type=checkbox]");
+      const preview = get("#preview"), html = get("iframe");
+      let ready = false;
+      function showPreview() {
+        image.hidden = !ready || preview.value !== "Typst";
+        html.hidden = !html.srcdoc || preview.value !== "HTML";
+      }
+      preview.onchange = showPreview;
       get("button").onclick = event => {
         const expanded = get(".panes").classList.toggle("expanded");
         event.target.textContent = expanded ? "Compact preview" : "Expand preview";
@@ -211,7 +302,8 @@ defmodule RehearsalRoom do
         if (pending?.id === id) return compile(pending);
         if (completed !== id) return;
         if (data.error) {
-          image.hidden = true;
+          ready = false;
+          showPreview();
           status.textContent = "Typst: " + data.error;
           return;
         }
@@ -219,8 +311,10 @@ defmodule RehearsalRoom do
         URL.revokeObjectURL(link.href);
         image.src = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));
         link.href = URL.createObjectURL(new Blob([data.pdf], { type: "application/pdf" }));
-        image.hidden = link.hidden = false;
-        status.textContent = "Preview ready";
+        ready = true;
+        link.hidden = false;
+        showPreview();
+        status.textContent = "PDF ready";
       };
       worker.onerror = () => {
         status.textContent = "Could not start Typst. Check your connection and rerun the cell.";
@@ -228,13 +322,20 @@ defmodule RehearsalRoom do
       ctx.handleEvent("sheet", sheet => {
         if (sheet.id !== id) return;
         get("output").textContent = sheet.summary || "";
+        html.srcdoc = sheet.error ? "" : `<style>${css}
+          body { font: 16px/1.4 Georgia, serif; color:#173c3e; margin:18px }
+          .lyrics { white-space:pre }
+          .chord { color:#126962; font-weight:bold }
+          h1,h3 { margin:0 0 6px }
+        </style>${sheet.exports["HTML (div)"]}`;
+        ready = false;
+        showPreview();
         const previous = output.value;
         output.replaceChildren(...Object.keys(sheet.exports || {}).map(name => new Option(name, name)));
         if (sheet.exports?.[previous]) output.value = previous;
         output.onchange = () => get("pre").textContent = sheet.exports?.[output.value] || "";
         output.onchange();
         if (sheet.error) {
-          image.hidden = true;
           status.textContent = sheet.error;
         } else if (compiling) {
           pending = sheet;
@@ -247,6 +348,8 @@ defmodule RehearsalRoom do
     """
   end
 end
+
+Kino.nothing()
 ```
 
 ## Find a comfortable key
@@ -255,10 +358,8 @@ Try singing *Last Ferry* two semitones higher. Evaluate the cell below to open
 the editor. The original is in C major. With the slider at **+2**, the preview
 shows the song in D major. Set it to **0** to see the original chords.
 
-The first preview needs an internet connection. Your browser downloads
-[Typst.ts](https://github.com/Myriad-Dreamin/typst.ts), its WebAssembly modules
-and fonts from jsDelivr, and [conchord](https://typst.app/universe/package/conchord/)
-from the Typst registry. You don't need to install Typst.
+Switch the preview from **Typst** to **HTML** to see how the same chords
+line up in the browser. Guitar diagrams appear in the Typst preview and PDF.
 
 ```elixir
 original = Sonx.parse!(:chord_pro, """
@@ -266,12 +367,11 @@ original = Sonx.parse!(:chord_pro, """
 {key: C}
 
 {start_of_verse: label="Verse"}
-[C]Last boat [G/B]leaves at nine
-[Am]Your hand [F]slips in mine
+#{String.trim(verse_source)}
 {end_of_verse}
 
 {start_of_chorus: label="Chorus"}
-[F]Hold that [G7]light for [C]me
+#{Sonx.format(:chord_pro, chorus) |> String.trim()}
 {end_of_chorus}
 """)
 
