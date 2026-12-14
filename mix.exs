@@ -13,6 +13,7 @@ defmodule Sonx.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
       aliases: aliases(),
+      usage_rules: usage_rules(),
       description: description(),
       package: package(),
       docs: docs(),
@@ -52,7 +53,7 @@ defmodule Sonx.MixProject do
         "GitHub" => @source_url,
         "Changelog" => "https://hexdocs.pm/sonx/#{@version}/changelog.html"
       },
-      files: ~w(lib mix.exs README.md LICENSE.md CHANGELOG.md)
+      files: ~w(lib mix.exs README.md LICENSE.md CHANGELOG.md usage-rules.md)
     ]
   end
 
@@ -75,6 +76,21 @@ defmodule Sonx.MixProject do
     ]
   end
 
+  defp usage_rules do
+    [
+      skills: [
+        location: ".agents/skills",
+        build: [
+          "usage-rules": [
+            description:
+              "Use when looking up docs for Elixir, OTP or a dependency: `mix usage_rules.docs` and `mix usage_rules.search_docs`.",
+            usage_rules: [{:usage_rules, sub_rules: []}]
+          ]
+        ]
+      ]
+    ]
+  end
+
   defp aliases do
     [
       setup: ["deps.get"],
@@ -83,6 +99,7 @@ defmodule Sonx.MixProject do
         "deps.unlock --check-unused",
         "compile --warnings-as-errors",
         "credo --strict",
+        "usage_rules.sync --check",
         "docs --warnings-as-errors",
         # Compile only what Hex ships, with the locked dependencies from setup.
         "cmd rm -rf tmp/hex-package",
@@ -105,6 +122,7 @@ defmodule Sonx.MixProject do
       {:jason, "~> 1.4"},
       {:typedstruct, "~> 0.5"},
       {:stream_data, "~> 1.4", only: :test},
+      {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:quokka, "~> 2.12", only: [:dev, :test], runtime: false},

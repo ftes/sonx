@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -14,7 +15,7 @@ env:
 
 jobs:
   check:
-    name: ${{ matrix.lane == 'newest' && 'Lint and test' || 'Test oldest supported Elixir' }}
+    name: ${{ matrix.lane == 'newest' && 'Lint and test' || 'Test oldest supported Elixir and dependencies' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
