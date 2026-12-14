@@ -1,163 +1,316 @@
-# Sonx Demo
+# Sonx · Rehearsal room
 
 ```elixir
-Mix.install([{:sonx, "~> 0.2.0"}, {:kino, "~> 0.14"}])
+Mix.install([{:sonx, "~> 0.2.0"}, {:kino, "~> 0.19.1"}])
 
-default_input = """
-{title: Let It Be}
-{subtitle: Beatles}
-{artist: The Beatles}
-{key: C}
+defmodule RehearsalRoom do
+  use Kino.JS
+  use Kino.JS.Live
 
-{start_of_verse: label="Verse 1"}
-[C]When I find myself in [G]times of trouble
-[Am]Mother Mary [F]comes to me
-{end_of_verse}
+  @formats [:chord_pro, :chords_over_words, :ultimate_guitar]
 
-{start_of_chorus}
-[Am]Let it [G]be, let it [F]be, let it [C]be
-{end_of_chorus}
-"""
-```
+  def new(song), do: Kino.JS.Live.new(__MODULE__, song)
 
-## Interactive converter
+  @impl true
+  def init(song, ctx) do
+    examples = Enum.map(@formats, &Sonx.format(&1, song))
+    {:ok, assign(ctx, examples: examples)}
+  end
 
-Edit the ChordPro input and select an output format to see live conversion.
+  @impl true
+  def handle_connect(ctx), do: {:ok, ctx.assigns.examples, ctx}
 
-```elixir
-input = Kino.Input.textarea("ChordPro input", default: default_input, monospace: true)
+  @impl true
+  def handle_event("arrange", params, ctx) do
+    result =
+      try do
+        format = Enum.fetch!(@formats, params["format"])
+        arrange(format, params["song"], params["shift"], params["diagrams"])
+      rescue
+        error -> %{error: Exception.message(error)}
+      end
 
-format =
-  Kino.Input.select("Output format", [
-    {:text, "Plain text"},
-    {:chord_pro, "ChordPro"},
-    {:chords_over_words, "Chords over words"},
-    {:ultimate_guitar, "Ultimate Guitar"},
-    {:html_div, "HTML (div)"},
-    {:html_table, "HTML (table)"},
-    {:latex_songs, "LaTeX (songs package)"},
-    {:typst, "Typst"}
-  ], default: :html_div)
+    send_event(ctx, ctx.origin, "sheet", Map.put(result, :id, params["id"]))
+    {:noreply, ctx}
+  end
 
-form = Kino.Control.form([input: input, format: format], report_changes: true)
-output_frame = Kino.Frame.new()
+  def arrange(format, input, shift, diagrams?) do
+    original = Sonx.parse!(format, input)
+    song = Sonx.transpose(original, shift)
+    diagrams = if diagrams?, do: [n: 5, width: "290pt"], else: false
 
-Kino.render(form)
-Kino.render(output_frame)
+    typst = """
+    #set page(width: 340pt, height: auto, margin: 24pt)
+    #set text(size: 12pt)
+    #show heading: set text(fill: rgb("155e63"))
+    #{Sonx.format(:typst, song, chord_diagrams: diagrams)}
+    """
 
-convert = fn chord_pro, output_format ->
-  case Sonx.parse(:chord_pro, chord_pro) do
-    {:ok, song} ->
-      output = Sonx.format(output_format, song)
+    key = if Sonx.key(original), do: "#{Sonx.key(original)} → #{Sonx.key(song)}", else: "Key unknown"
+    chords = Enum.join(Sonx.get_chords(song), " · ")
 
-      meta =
-        [
-          "Title: #{Sonx.title(song) || "(none)"}",
-          "Key: #{Sonx.key(song) || "(none)"}",
-          "Chords: #{Enum.join(Sonx.get_chords(song), ", ")}"
-        ]
-        |> Enum.join("\n")
+    %{
+      summary: if(chords == "", do: "Add some chords to the song", else: "#{key}   |   #{chords}"),
+      exports: %{
+        "ChordPro" => Sonx.format(:chord_pro, song),
+        "Chords over words" => Sonx.format(:chords_over_words, song),
+        "Plain text" => Sonx.format(:text, song, unicode_accidentals: true),
+        "Ultimate Guitar" => Sonx.format(:ultimate_guitar, song),
+        "HTML (div)" => Sonx.format(:html_div, song),
+        "HTML (table)" => Sonx.format(:html_table, song),
+        "LaTeX" => Sonx.format(:latex_songs, song, chord_diagrams: diagrams?),
+        "Typst" => typst,
+        "JSON" => Jason.encode!(Sonx.serialize(song), pretty: true)
+      }
+    }
+  end
 
-      meta_widget = Kino.Text.new(meta, terminal: true)
+  asset "main.js" do
+    ~S"""
+    function compileSheets() {
+      // The browser bundle registers its global on window, even in a worker.
+      self.window = self;
+      const cdn = "https://cdn.jsdelivr.net/npm/@myriaddreamin/";
+      const engine = import(cdn + "typst.ts@0.7.0/dist/esm/contrib/all-in-one-lite.bundle.js")
+        .then(({ $typst }) => {
+          $typst.setCompilerInitOptions({
+            getModule: () => cdn + "typst-ts-web-compiler@0.7.0/pkg/typst_ts_web_compiler_bg.wasm"
+          });
+          $typst.setRendererInitOptions({
+            getModule: () => cdn + "typst-ts-renderer@0.7.0/pkg/typst_ts_renderer_bg.wasm"
+          });
+          return $typst;
+        });
 
-      output_widget =
-        if output_format in [:html_div, :html_table] do
-          formatter =
-            if output_format == :html_div,
-              do: Sonx.Formatter.HtmlDivFormatter,
-              else: Sonx.Formatter.HtmlTableFormatter
+      self.onmessage = async ({ data: mainContent }) => {
+        try {
+          const typst = await engine;
+          // A standalone SVG image needs no HTML viewer scripts.
+          const svg = await typst.svg({
+            mainContent,
+            data_selection: { body: true, defs: true, css: true, js: false }
+          });
+          const pdf = await typst.pdf({ mainContent });
+          if (!svg || !pdf?.length) throw new Error("Check the Typst source below.");
+          self.postMessage({ svg, pdf });
+        } catch (error) {
+          self.postMessage({ error: String(error) });
+        }
+      };
+    }
 
-          css = "<style>\n#{formatter.css_string()}</style>"
-          Kino.HTML.new(css <> output)
-        else
-          Kino.Text.new(output, terminal: true)
-        end
+    export function init(ctx, examples) {
+      ctx.root.innerHTML = `
+        <style>
+          .room {font:14px/1.5 system-ui;color:#173c3e;background:#f4f7f6;
+                 border:1px solid #d5e0de;border-radius:14px;padding:14px}
+          .room * {box-sizing:border-box;min-width:0}
+          .row {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+          .panes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));
+                  gap:14px;margin:12px 0}
+          .room :is(button,select,a) {font:inherit;color:inherit;background:white;
+            border:1px solid #c6d6d3;border-radius:7px;padding:5px 9px;cursor:pointer}
+          .room a {background:#155e63;color:white;text-decoration:none;margin-left:auto}
+          .room input {accent-color:#14746c;vertical-align:middle}
+          .room input[type=range] {flex:1;min-width:90px}
+          .room :is(textarea,pre) {font:13px/1.55 ui-monospace,monospace;width:100%;
+            background:white;color:#183335;border:1px solid #d5e0de;border-radius:8px;
+            padding:12px;overflow:auto;margin:0}
+          .room textarea {resize:vertical;height:342px;display:block;white-space:pre}
+          .paper {background:#e2ebe9;border-radius:8px;padding:10px;max-height:342px;
+                  overflow:auto;min-height:80px}
+          .paper img {width:min(100%,340px);background:white;box-shadow:0 2px 6px #173c3e26}
+          .paper img:not([hidden]) {display:block;margin:auto}
+          .expanded .paper {max-height:650px;grid-column:1/-1}
+          .expanded img {width:min(100%,680px)}
+          .expanded textarea {height:140px}
+          .room summary {cursor:pointer;font-weight:600}
+          .room pre {max-height:260px;white-space:pre-wrap;overflow-wrap:anywhere}
+          .room details select {margin:8px 0}
+          .room output {font-weight:650;overflow-wrap:anywhere}
+          .room [role=status] {font-size:12px;overflow-wrap:anywhere}
+        </style>
+        <div class="room">
+          <div class="row">
+            <select aria-label="Input format">
+              <option>ChordPro</option><option>Chords over words</option><option>Ultimate Guitar</option>
+            </select>
+            <label for="shift">Semitones <b>+2</b></label>
+            <input id="shift" type="range" min="-6" max="6" value="2">
+            <label><input type="checkbox" checked> Diagrams</label>
+          </div>
+          <div class="panes">
+            <textarea spellcheck="false" aria-label="Song"></textarea>
+            <div class="paper"><img hidden alt="Typeset chord sheet"></div>
+          </div>
+          <output></output>
+          <div class="row" style="margin:10px 0">
+            <button type="button" aria-expanded="false">Expand</button>
+            <span role="status">Loading Typst…</span>
+            <a hidden download="song.pdf">Download PDF</a>
+          </div>
+          <details>
+            <summary>Export this arrangement</summary>
+            <select aria-label="Output format"></select>
+            <pre></pre>
+          </details>
+        </div>`;
+      const get = selector => ctx.root.querySelector(selector);
+      const status = get("span"), image = get("img"), link = get("a");
+      const input = get("textarea"), format = get("select"), shift = get("#shift");
+      const output = get("details select"), diagrams = get("input[type=checkbox]");
+      get("button").onclick = event => {
+        const expanded = get(".panes").classList.toggle("expanded");
+        event.target.textContent = expanded ? "Compact" : "Expand";
+        event.target.setAttribute("aria-expanded", expanded);
+      };
 
-      Kino.Frame.render(output_frame, Kino.Layout.grid([meta_widget, output_widget], columns: 1))
+      let id = 0, timer;
+      function update(delay = 0) {
+        id++;
+        clearTimeout(timer);
+        const steps = Number(shift.value);
+        get("b").textContent = steps > 0 ? "+" + steps : steps;
+        link.hidden = true;
+        status.textContent = "Updating…";
+        timer = setTimeout(() => ctx.pushEvent("arrange", {
+          id, format: format.selectedIndex, song: input.value, shift: steps, diagrams: diagrams.checked
+        }), delay);
+      }
+      format.onchange = () => {
+        input.value = examples[format.selectedIndex];
+        update();
+      };
+      input.oninput = () => {
+        examples[format.selectedIndex] = input.value;
+        update(300);
+      };
+      shift.oninput = () => update(90);
+      diagrams.onchange = () => update();
 
-    {:error, reason} ->
-      Kino.Frame.render(output_frame, Kino.Text.new("Parse error: #{inspect(reason)}", terminal: true))
+      image.onerror = () => {
+        status.textContent = "Could not display the preview. Try the PDF.";
+      };
+      const script = new Blob([`(${compileSheets.toString()})()`], { type: "text/javascript" });
+      const url = URL.createObjectURL(script);
+      const worker = new Worker(url, { type: "module" });
+      URL.revokeObjectURL(url);
+
+      // Only one compilation at a time. Keep just the newest pending edit.
+      let compiling, pending;
+      function compile(sheet) {
+        pending = null;
+        compiling = sheet.id;
+        status.textContent = image.src ? "Updating…" : "Loading Typst…";
+        worker.postMessage(sheet.exports.Typst);
+      }
+
+      worker.onmessage = ({ data }) => {
+        const completed = compiling;
+        compiling = null;
+        if (pending?.id === id) return compile(pending);
+        if (completed !== id) return;
+        if (data.error) {
+          image.hidden = true;
+          status.textContent = "Typst: " + data.error;
+          return;
+        }
+        URL.revokeObjectURL(image.src);
+        URL.revokeObjectURL(link.href);
+        image.src = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));
+        link.href = URL.createObjectURL(new Blob([data.pdf], { type: "application/pdf" }));
+        image.hidden = link.hidden = false;
+        status.textContent = "Typeset in your browser";
+      };
+      worker.onerror = () => {
+        status.textContent = "Could not start Typst. Check your connection and rerun the cell.";
+      };
+      ctx.handleEvent("sheet", sheet => {
+        if (sheet.id !== id) return;
+        get("output").textContent = sheet.summary || "";
+        const previous = output.value;
+        output.replaceChildren(...Object.keys(sheet.exports || {}).map(name => new Option(name, name)));
+        if (sheet.exports?.[previous]) output.value = previous;
+        output.onchange = () => get("pre").textContent = sheet.exports?.[output.value] || "";
+        output.onchange();
+        if (sheet.error) {
+          image.hidden = true;
+          status.textContent = sheet.error;
+        } else if (compiling) {
+          pending = sheet;
+        } else {
+          compile(sheet);
+        }
+      });
+      format.onchange();
+    }
+    """
   end
 end
-
-convert.(default_input, :html_div)
-
-Kino.listen(form, fn %{data: %{input: chord_pro, format: output_format}} ->
-  convert.(chord_pro, output_format)
-end)
 ```
 
-## Transposing
+## Find your singing key
 
-The examples below use `default_input` from the setup cell, independently of
-the converter. Try changing the number of semitones:
+Evaluate the cell below. The singer wants *Last Ferry* two semitones higher. Look for `G/B`
+in the editor and `A/C#` on the sheet. Drag the slider back to zero to compare.
+
+The first preview downloads [Typst.ts](https://github.com/Myriad-Dreamin/typst.ts),
+WebAssembly and fonts from jsDelivr, and [conchord](https://typst.app/universe/package/conchord/)
+from the Typst registry. Your browser typesets the song. No Typst installation required.
 
 ```elixir
-song = Sonx.parse!(:chord_pro, default_input)
+original = Sonx.parse!(:chord_pro, """
+{title: Last Ferry}
+{key: C}
 
-semitones = 3
+{start_of_verse: label="Verse"}
+[C]Last boat [G/B]leaves at nine
+[Am]Your hand [F]slips in mine
+{end_of_verse}
 
-transposed = Sonx.transpose(song, semitones)
+{start_of_chorus: label="Chorus"}
+[F]Hold that [G7]light for [C]me
+{end_of_chorus}
+""")
 
-IO.puts("New key: #{Sonx.key(transposed)}")
-IO.puts("New chords: #{Enum.join(Sonx.get_chords(transposed), ", ")}")
-IO.puts("")
-Sonx.format(:text, transposed) |> IO.puts()
+RehearsalRoom.new(original)
 ```
 
-## Changing key
+## Try three experiments
 
-Try changing the target tonic to `"Gb"`. The song stays in major.
+1. **Move the bass.** Replace `G/B` with `G/D`. At +2 the root stays A, but the
+   bass changes from C♯ to E. Toggle **Diagrams** to give the lyrics more room.
+2. **Move a chord over a word.** Switch to **Chords over words** and add spaces
+   before the second chord. Watch its position change on the sheet. Open
+   **Export this arrangement** and check where the brackets land in ChordPro.
+3. **Keep the harmony relative.** Switch back to **ChordPro**, turn off diagrams
+   and append `[I]One [V/7]two [vi]three [IV]four`. Move the slider. Unlike the
+   letter names, these degrees already follow the key.
+
+Each input format keeps its own draft until you rerun the widget. Use **Expand**
+for a larger sheet, or **Download PDF** for the full arrangement.
+
+## Use the same transformations in Elixir
+
+These examples start from the original sample above. To use your edited arrangement,
+copy its ChordPro export into the sample cell.
 
 ```elixir
-song = Sonx.parse!(:chord_pro, default_input)
-
-target_key = "D"
-
-changed = Sonx.change_key(song, target_key)
-
-IO.puts("Key: #{Sonx.key(changed)}")
-IO.puts("Chords: #{Enum.join(Sonx.get_chords(changed), ", ")}")
-IO.puts("")
-Sonx.format(:text, changed) |> IO.puts()
+original |> Sonx.change_key("Gb") |> Sonx.get_chords()
 ```
 
-## Switching accidentals
+`change_key/2` needs a key directive. To transpose by semitones without one,
+use `Sonx.transpose/2`. To change spelling without changing pitch, use `Sonx.use_accidental/2`.
 
 ```elixir
-{:ok, sharp_song} = Sonx.parse(:chord_pro, "{key: C#}\n[C#]Hello [G#]world")
-
-flat_song = Sonx.use_accidental(sharp_song, :flat)
-
-IO.puts("Sharp: #{Enum.join(Sonx.get_chords(sharp_song), ", ")}")
-IO.puts("Flat:  #{Enum.join(Sonx.get_chords(flat_song), ", ")}")
+sharp = Sonx.parse!(:chord_pro, "[C#]Hello [G#]world")
+Sonx.get_chords(Sonx.use_accidental(sharp, :flat))
 ```
 
-## Parsing chords-over-words format
+Save an arrangement as JSON and open it again:
 
 ```elixir
-cow_input = """
-       Am        C/G        F          C
-Let it be, let it be, let it be, let it be
-C                G              F  C/E Dm C
-Whisper words of wisdom, let it be
-"""
-
-{:ok, cow_song} = Sonx.parse(:chords_over_words, cow_input)
-Sonx.format(:text, cow_song) |> IO.puts()
-```
-
-## Serialization round-trip
-
-```elixir
-song = Sonx.parse!(:chord_pro, default_input)
-
-json = Sonx.to_json(song)
-IO.puts(json)
-```
-
-```elixir
+json = original |> Sonx.transpose(2) |> Sonx.to_json()
 {:ok, restored} = Sonx.from_json(json)
-IO.puts("Title: #{Sonx.title(restored)}")
 Sonx.format(:text, restored) |> IO.puts()
 ```
