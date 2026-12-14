@@ -21,6 +21,9 @@ defmodule Sonx.Parser.ChordLine do
   @type cell :: {String.t(), non_neg_integer()}
   @type row :: {:chords, nonempty_list(cell()), String.t() | nil} | {:lyrics, String.t()}
 
+  @doc false
+  def suffixes, do: @suffixes
+
   @doc "Classifies a content line, retaining each chord and the width of its cell."
   @spec parse(String.t()) :: row()
   def parse(line) do

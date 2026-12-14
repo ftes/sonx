@@ -1,0 +1,9 @@
+{
+  "name": "@ftes/sonx",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Recognize chord lines and align them with lyrics",
+  "license": "GPL-3.0-or-later",
+  "exports": "./js/chord-line.mjs",
+  "files": ["js/chord-line.mjs", "js/suffixes.mjs"]
+}

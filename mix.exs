@@ -52,7 +52,7 @@ defmodule Sonx.MixProject do
         "GitHub" => @source_url,
         "Changelog" => "https://hexdocs.pm/sonx/#{@version}/changelog.html"
       },
-      files: ~w(lib mix.exs README.md LICENSE.md CHANGELOG.md)
+      files: ~w(lib js/chord-line.mjs js/suffixes.mjs mix.exs README.md LICENSE.md CHANGELOG.md)
     ]
   end
 

@@ -11,6 +11,7 @@ Elixir port of [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) (
 - `mix test.integration` — compile PDFs with Typst, LaTeX and ChordPro (see `CONTRIBUTING.md`)
 - `mix format` — uses Quokka plugin
 - `mix credo --strict` — zero issues expected
+- `mix run js/check.exs` — compare the standalone JS chord-line parser with Elixir using Node. Add `--write` to regenerate `js/suffixes.mjs` after vocabulary changes.
 
 ## Architecture
 

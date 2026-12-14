@@ -36,6 +36,9 @@ jobs:
           key: plt-${{ steps.setup.outputs.image }}-${{ steps.setup.outputs.erlang-build }}-${{ hashFiles('.tool-versions', 'mix.lock') }}
       - if: matrix.lane == 'newest'
         run: mix check
+      - name: Compare JavaScript chord lines with Elixir
+        if: matrix.lane == 'newest'
+        run: mix run js/check.exs
       - if: matrix.lane == 'oldest'
         run: mix test --warnings-as-errors
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

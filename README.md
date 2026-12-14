@@ -46,6 +46,26 @@ lyric fragment without moving the chords.
 Some lyrics, such as `I Am`, consist entirely of valid chords. Sonx reads
 these as chords. Use ChordPro (`[G]I Am`) to make the distinction explicit.
 
+### JavaScript chord lines
+
+Install from a checkout with `npm install /path/to/sonx`, or copy
+`js/chord-line.mjs` and `js/suffixes.mjs` together and import from
+`./chord-line.mjs`. The modules run in browsers and Node with `Intl.Segmenter`.
+They have no dependencies and need no Elixir build or runtime.
+
+```js
+import { parseChordLine } from "@ftes/sonx";
+
+parseChordLine("Am    G x2", "Hello world");
+// [{ chords: "Am", lyrics: "Hello " }, { chords: "G", lyrics: "world x2" }]
+
+parseChordLine("A breath from God"); // null
+```
+
+Pass one chord row and optionally its lyrics. Omit the lyrics to recognize
+chords alone. The caller handles section boundaries and decides which rows
+to pair. Full song parsing, formatting and transposition use the Elixir API.
+
 ## Installation
 
 Add `sonx` to your list of dependencies in `mix.exs`:

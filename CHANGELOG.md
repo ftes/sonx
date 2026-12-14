@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- JavaScript `parseChordLine` for chord recognition and Unicode lyric alignment in browsers and Node.
 - `Sonx.chord_diagrams/2` — generates format-specific chord diagram markup for injection into raw text (e.g. passthrough mode in sonx_book). Supports `:latex_songs` (list of chord names) and `:typst` (keyword options).
 - Integration tests (`mix test.integration`) — verify that generated Typst, LaTeX, and ChordPro output actually compiles with real tools (typst, pdflatex, chordpro)
 
