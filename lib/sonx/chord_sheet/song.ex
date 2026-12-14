@@ -140,7 +140,7 @@ defmodule Sonx.ChordSheet.Song do
     }
   end
 
-  @doc "Returns all unique chord strings used in the song."
+  @doc "Returns unique, canonicalized chord names in first-seen order. See `Sonx.get_chords/1`."
   @spec get_chords(t()) :: [String.t()]
   def get_chords(%__MODULE__{} = song) do
     song.lines
@@ -185,7 +185,7 @@ defmodule Sonx.ChordSheet.Song do
     end)
   end
 
-  @doc "Changes the song key to the specified new key."
+  @doc "Transposes to the target tonic, preserving mode. Raises if the original key is unknown."
   @spec change_key(t(), String.t() | Key.t()) :: t()
   def change_key(%__MODULE__{} = song, new_key) do
     current = current_key(song)

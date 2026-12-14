@@ -141,9 +141,12 @@ defmodule Sonx do
 
   ## Options
 
-  - `:unicode_accidentals` — Use unicode accidentals ♯/♭ instead of #/b (default: false)
-  - `:normalize_chords` — Normalize chord formatting (default: false)
-  - `:evaluate` — Evaluate ternary meta expressions (default: false)
+  - `:normalize_chords` — Parse and reformat chord names in `:chord_pro`, `:latex_songs`
+    and `:typst` output (default: false). Text and HTML formats always do this.
+  - `:unicode_accidentals` — Render ♯ and ♭ instead of `#` and `b` (default: false).
+    For `:chord_pro`, `:latex_songs` and `:typst`, also set `normalize_chords: true`.
+  - `:evaluate` — Evaluate ternary expressions in `:chord_pro`, `:latex_songs` and
+    `:typst` output (default: false). Text and HTML formats always evaluate them.
   - `:css_classes` — Custom CSS class map (HTML formatters only)
   - `:chord_diagrams` — Include guitar chord diagrams (`:latex_songs` and `:typst` only; default: false).
     Pass `true` for defaults, or a keyword list of formatter-specific options (e.g., `[n: 6]` for Typst).
@@ -157,6 +160,10 @@ defmodule Sonx do
       iex> {:ok, song} = Sonx.parse(:chord_pro, "[Am]Hello")
       iex> Sonx.format(:chord_pro, song)
       "[Am]Hello"
+
+      iex> song = Sonx.parse!(:chord_pro, "[F#]Hello [Bb]world")
+      iex> Sonx.format(:chord_pro, song, normalize_chords: true, unicode_accidentals: true)
+      "[F♯]Hello [B♭]world"
   """
   @spec format(formatter_format(), Song.t(), keyword()) :: String.t()
   def format(format, song, opts \\ []) do
@@ -178,6 +185,9 @@ defmodule Sonx do
   @doc """
   Transposes the song by the given number of semitones.
 
+  With a key directive, pass `accidental: :flat` or `accidental: :sharp` to
+  prefer a spelling for the new tonic. Roman and Nashville degrees stay relative.
+
   ## Examples
 
       iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[C]Hello [G]world")
@@ -191,9 +201,9 @@ defmodule Sonx do
   defdelegate transpose(song, delta, opts \\ []), to: Song
 
   @doc """
-  Changes the song key to the target key, transposing all chords accordingly.
+  Transposes the song to the target tonic, preserving its original major or minor mode.
 
-  Requires the song to have a key directive set.
+  Raises `RuntimeError` if the song has no key directive.
 
   ## Examples
 
@@ -203,6 +213,8 @@ defmodule Sonx do
       "G"
       iex> Sonx.get_chords(changed)
       ["G", "Em"]
+      iex> Sonx.key(Sonx.change_key(song, "Am"))
+      "A"
   """
   @spec change_key(Song.t(), String.t() | Key.t()) :: Song.t()
   defdelegate change_key(song, new_key), to: Song
@@ -253,7 +265,11 @@ defmodule Sonx do
   @spec key(Song.t()) :: String.t() | nil
   defdelegate key(song), to: Song
 
-  @doc "Returns all unique chord strings in the song."
+  @doc """
+  Returns unique, parseable chord names in order of first appearance.
+  Names are rendered with `Sonx.Chord.to_string/1` before deduplication.
+  No-chord markers such as `NC` and `N.C.` are omitted.
+  """
   @spec get_chords(Song.t()) :: [String.t()]
   defdelegate get_chords(song), to: Song
 
