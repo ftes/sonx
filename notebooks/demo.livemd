@@ -1,163 +1,228 @@
-# Sonx Demo
+<!-- livebook:{"file_entries":[{"type":"attachment","name":"main.js"}]} -->
+
+# Sonx · Rehearsal room
 
 ```elixir
-Mix.install([{:sonx, "~> 0.2.0"}, {:kino, "~> 0.14"}])
+Mix.install([{:sonx, "~> 0.2.0"}, {:kino, "~> 0.19.1"}])
 
-default_input = """
-{title: Let It Be}
-{subtitle: Beatles}
-{artist: The Beatles}
-{key: C}
-
-{start_of_verse: label="Verse 1"}
-[C]When I find myself in [G]times of trouble
-[Am]Mother Mary [F]comes to me
-{end_of_verse}
-
-{start_of_chorus}
-[Am]Let it [G]be, let it [F]be, let it [C]be
-{end_of_chorus}
+sheet_style = """
+.chord-sheet { font: 17px/1.5 Georgia, serif; color: #173c3e; background: #f4f7f6;
+               border-radius: 10px; padding: 14px 20px; overflow-x: auto; }
+.chord { font: bold 15px/1.5 system-ui; color: #126962; }
+.lyrics { white-space: pre; }
+.paragraph:last-child { margin-bottom: 0; }
 """
+
+Kino.nothing()
 ```
 
-## Interactive converter
+## Put chords above the lyrics
 
-Edit the ChordPro input and select an output format to see live conversion.
+In ChordPro, put each chord in brackets just before the syllable where it
+starts. Evaluate this cell to see the result as HTML.
 
 ```elixir
-input = Kino.Input.textarea("ChordPro input", default: default_input, monospace: true)
+verse_source = """
+[C]Last boat [G/B]leaves at nine
+[Am]Your hand [F]slips in mine
+"""
 
-format =
-  Kino.Input.select("Output format", [
-    {:text, "Plain text"},
-    {:chord_pro, "ChordPro"},
-    {:chords_over_words, "Chords over words"},
-    {:ultimate_guitar, "Ultimate Guitar"},
-    {:html_div, "HTML (div)"},
-    {:html_table, "HTML (table)"},
-    {:latex_songs, "LaTeX (songs package)"},
-    {:typst, "Typst"}
-  ], default: :html_div)
+verse = Sonx.parse!(:chord_pro, "{key: C}\n" <> verse_source)
+html = Sonx.format(:html_div, verse)
+css = Sonx.Formatter.HtmlDivFormatter.css_string() <> sheet_style
+Kino.HTML.new("<style>#{css}</style>#{html}")
+```
 
-form = Kino.Control.form([input: input, format: format], report_changes: true)
-output_frame = Kino.Frame.new()
+## Compare two keys
 
-Kino.render(form)
-Kino.render(output_frame)
+Try the same verse in D major and B♭ major. Watch both notes of `G/B`:
+in D it becomes `A/C♯`, and in B♭ it becomes `F/A`. Change either key below
+and evaluate the cell again.
 
-convert = fn chord_pro, output_format ->
-  case Sonx.parse(:chord_pro, chord_pro) do
-    {:ok, song} ->
-      output = Sonx.format(output_format, song)
+```elixir
+sheets =
+  for key <- ["D", "Bb"] do
+    song = Sonx.change_key(verse, key)
+    html = Sonx.format(:html_div, song, unicode_accidentals: true)
+    Kino.HTML.new("<style>#{css}</style>#{html}")
+  end
 
-      meta =
-        [
-          "Title: #{Sonx.title(song) || "(none)"}",
-          "Key: #{Sonx.key(song) || "(none)"}",
-          "Chords: #{Enum.join(Sonx.get_chords(song), ", ")}"
-        ]
-        |> Enum.join("\n")
+Kino.Layout.grid(sheets, columns: 2)
+```
 
-      meta_widget = Kino.Text.new(meta, terminal: true)
+## Start with plain text
 
-      output_widget =
-        if output_format in [:html_div, :html_table] do
-          formatter =
-            if output_format == :html_div,
-              do: Sonx.Formatter.HtmlDivFormatter,
-              else: Sonx.Formatter.HtmlTableFormatter
+Already have chords on a line above the words? Sonx uses their positions to
+pair them with lyrics. Try moving `G7` a few spaces to the right, then
+evaluate the cell again. This time the HTML uses a table instead of flexbox.
 
-          css = "<style>\n#{formatter.css_string()}</style>"
-          Kino.HTML.new(css <> output)
-        else
-          Kino.Text.new(output, terminal: true)
-        end
+```elixir
+chorus = Sonx.parse!(:chords_over_words, """
+F         G7        C
+Hold that light for me
+""")
 
-      Kino.Frame.render(output_frame, Kino.Layout.grid([meta_widget, output_widget], columns: 1))
+table_css = Sonx.Formatter.HtmlTableFormatter.css_string() <> sheet_style
+table = Sonx.format(:html_table, chorus)
+Kino.HTML.new("<style>#{table_css}</style>#{table}")
+```
 
-    {:error, reason} ->
-      Kino.Frame.render(output_frame, Kino.Text.new("Parse error: #{inspect(reason)}", terminal: true))
+## Build an interactive song editor
+
+Evaluate the cell below to open *Last Ferry* in the editor. Livebook runs
+the earlier examples first, then combines their verse and chorus into one song.
+
+The editor uses the `main.js` attachment. Open the notebook by URL or keep
+`files/main.js` beside `demo.livemd` when downloading it locally.
+
+The Typst preview downloads [Typst.ts](https://github.com/Myriad-Dreamin/typst.ts),
+its WebAssembly modules and fonts from jsDelivr, and
+[conchord](https://typst.app/universe/package/conchord/) from the Typst registry.
+You don't need to install Typst.
+
+```elixir
+defmodule RehearsalRoom do
+  use Kino.JS
+  use Kino.JS.Live
+
+  @formats [:chord_pro, :chords_over_words, :ultimate_guitar]
+
+  def new(song), do: Kino.JS.Live.new(__MODULE__, song)
+
+  @impl true
+  def init(song, ctx) do
+    examples = Enum.map(@formats, &Sonx.format(&1, song))
+    {:ok, assign(ctx, examples: examples)}
+  end
+
+  @impl true
+  def handle_connect(ctx) do
+    {:ok, %{examples: ctx.assigns.examples, css: Sonx.Formatter.HtmlDivFormatter.css_string()}, ctx}
+  end
+
+  @impl true
+  def handle_event("arrange", params, ctx) do
+    result =
+      try do
+        format = Enum.fetch!(@formats, params["format"])
+        arrange(format, params["song"], params["shift"], params["diagrams"])
+      rescue
+        error -> %{error: Exception.message(error)}
+      end
+
+    send_event(ctx, ctx.origin, "sheet", Map.put(result, :id, params["id"]))
+    {:noreply, ctx}
+  end
+
+  def arrange(format, input, shift, diagrams?) do
+    original = Sonx.parse!(format, input)
+    song = Sonx.transpose(original, shift)
+    diagrams = if diagrams?, do: [n: 5, width: "290pt"], else: false
+
+    typst = """
+    #set page(width: 340pt, height: auto, margin: 24pt)
+    #set text(size: 12pt)
+    #show heading: set text(fill: rgb("155e63"))
+    #{Sonx.format(:typst, song, chord_diagrams: diagrams)}
+    """
+
+    key = if Sonx.key(original), do: "Key: #{Sonx.key(original)} → #{Sonx.key(song)}", else: "No key specified"
+    chords = Enum.join(Sonx.get_chords(song), " · ")
+
+    %{
+      summary: if(chords == "", do: "No chords recognized. Check the input format.", else: "#{key}   |   Chords used: #{chords}"),
+      exports: %{
+        "ChordPro" => Sonx.format(:chord_pro, song),
+        "Chords over words" => Sonx.format(:chords_over_words, song),
+        "Plain text" => Sonx.format(:text, song, unicode_accidentals: true),
+        "Ultimate Guitar" => Sonx.format(:ultimate_guitar, song),
+        "HTML (div)" => Sonx.format(:html_div, song),
+        "HTML (table)" => Sonx.format(:html_table, song),
+        "LaTeX" => Sonx.format(:latex_songs, song, chord_diagrams: diagrams?),
+        "Typst" => typst,
+        "JSON" => Jason.encode!(Sonx.serialize(song), pretty: true)
+      }
+    }
+  end
+
+  asset "main.js" do
+    Kino.FS.file_path("main.js") |> File.read!()
   end
 end
 
-convert.(default_input, :html_div)
+original = Sonx.parse!(:chord_pro, """
+{title: Last Ferry}
+{key: C}
 
-Kino.listen(form, fn %{data: %{input: chord_pro, format: output_format}} ->
-  convert.(chord_pro, output_format)
-end)
+{start_of_verse: label="Verse"}
+#{String.trim(verse_source)}
+{end_of_verse}
+
+{start_of_chorus: label="Chorus"}
+#{Sonx.format(:chord_pro, chorus) |> String.trim()}
+{end_of_chorus}
+""")
+
+RehearsalRoom.new(original)
 ```
 
-## Transposing
+## Try three experiments
 
-The examples below use `default_input` from the setup cell, independently of
-the converter. Try changing the number of semitones:
+The editor opens at **+2** semitones, transposing *Last Ferry* from C major
+to D major. Set the slider to **0** to see the original chords. Switch from
+**Typst** to **HTML** to compare layouts. Guitar diagrams appear in the
+Typst preview and PDF.
+
+The slider changes the preview, not the text in the editor. Each input format
+has its own draft. Switching formats restores that draft; rerunning the cell
+resets all three.
+
+1. **Transpose a slash chord.** In `G/B`, G is the root and B is the bass note.
+   At **+2**, `G/B` becomes `A/C#`: G moves up to A, and B moves up to C♯.
+   Keep the slider at **+2** and replace `G/B` with `G/D` in the editor.
+   Now `G/D` becomes `A/E`: G moves up to A, and D moves up to E.
+2. **Choose where a chord starts.** Switch to **Chords over words** and set the
+   slider to **0**. In the first verse, move `G/B` from above *leaves* to above
+   *at* by inserting seven spaces before it. Open **View source** and select
+   **ChordPro**. You should see `Last boat leaves [G/B]at nine`.
+3. **Compare chord names with scale degrees.** Switch back to **ChordPro**,
+   uncheck **Guitar diagrams** and add `[I]One [V/7]two [vi]three [IV]four`
+   on a new line. Move the slider from **0** to **+2**. The first chord of the
+   verse changes from C to D. The `I` on your new line still means the first
+   degree of the key, so it now represents D without changing how it's written.
+
+Use **Expand preview** for a larger view or **Download PDF** to save the sheet.
+To copy the transposed song in another format, choose that format under **View source**.
+
+## Use the same transformations in Elixir
+
+The examples below use `original` from the Elixir cell above. Edits in the
+interactive editor don't change that variable.
+
+Transpose *Last Ferry* from C major to G♭ major. `Sonx.get_chords/1` lists
+each chord once, in the order it first appears.
 
 ```elixir
-song = Sonx.parse!(:chord_pro, default_input)
-
-semitones = 3
-
-transposed = Sonx.transpose(song, semitones)
-
-IO.puts("New key: #{Sonx.key(transposed)}")
-IO.puts("New chords: #{Enum.join(Sonx.get_chords(transposed), ", ")}")
-IO.puts("")
-Sonx.format(:text, transposed) |> IO.puts()
+original |> Sonx.change_key("Gb") |> Sonx.get_chords()
 ```
 
-## Changing key
+`Sonx.change_key/2` requires a key directive and preserves the song's major
+or minor mode. If the song has no key directive, you can still shift it by
+a number of semitones with `Sonx.transpose/2`.
 
-Try changing the target tonic to `"Gb"`. The song stays in major.
+To change the spelling without changing the pitch, use `Sonx.use_accidental/2`.
+Here `C#` and `G#` become `Db` and `Ab`.
 
 ```elixir
-song = Sonx.parse!(:chord_pro, default_input)
-
-target_key = "D"
-
-changed = Sonx.change_key(song, target_key)
-
-IO.puts("Key: #{Sonx.key(changed)}")
-IO.puts("Chords: #{Enum.join(Sonx.get_chords(changed), ", ")}")
-IO.puts("")
-Sonx.format(:text, changed) |> IO.puts()
+sharp = Sonx.parse!(:chord_pro, "[C#]Hello [G#]world")
+Sonx.get_chords(Sonx.use_accidental(sharp, :flat))
 ```
 
-## Switching accidentals
+Transpose the original song up two semitones, convert it to JSON, then read
+it back and print the result as plain text:
 
 ```elixir
-{:ok, sharp_song} = Sonx.parse(:chord_pro, "{key: C#}\n[C#]Hello [G#]world")
-
-flat_song = Sonx.use_accidental(sharp_song, :flat)
-
-IO.puts("Sharp: #{Enum.join(Sonx.get_chords(sharp_song), ", ")}")
-IO.puts("Flat:  #{Enum.join(Sonx.get_chords(flat_song), ", ")}")
-```
-
-## Parsing chords-over-words format
-
-```elixir
-cow_input = """
-       Am        C/G        F          C
-Let it be, let it be, let it be, let it be
-C                G              F  C/E Dm C
-Whisper words of wisdom, let it be
-"""
-
-{:ok, cow_song} = Sonx.parse(:chords_over_words, cow_input)
-Sonx.format(:text, cow_song) |> IO.puts()
-```
-
-## Serialization round-trip
-
-```elixir
-song = Sonx.parse!(:chord_pro, default_input)
-
-json = Sonx.to_json(song)
-IO.puts(json)
-```
-
-```elixir
+json = original |> Sonx.transpose(2) |> Sonx.to_json()
 {:ok, restored} = Sonx.from_json(json)
-IO.puts("Title: #{Sonx.title(restored)}")
 Sonx.format(:text, restored) |> IO.puts()
 ```

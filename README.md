@@ -9,6 +9,10 @@ An Elixir rewrite of [ChordSheetJS](https://github.com/martijnversluis/ChordShee
 
 [![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fsonx%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd) | [Interactive demo](notebooks/demo.livemd)
 
+Start with three short HTML examples, then edit and transpose a song in the
+interactive demo. Compare HTML with a live Typst preview and download a PDF.
+Typst runs in your browser using WebAssembly.
+
 ## Supported formats
 
 **Input (parsers):**
