@@ -55,7 +55,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-      - uses: typst-community/setup-typst@48aeee7543d37f01afd1ffb27307dc277387ba13 # v4
+      - uses: typst-community/setup-typst@fbac17edf51dfb2f55acc53e0519c58fc4c9f597 # v5.3.3
       - uses: zauguin/install-texlive@fa045554710d6b4e26d4fe1bb398e2f8cf21ce95 # v4
         with:
           packages: latex latex-bin songs collection-fontsrecommended
@@ -97,7 +97,7 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME"
           awk -v v="$version" '/^## /{if (f) exit; f = ($2 == "[" v "]"); next} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           cache: false
       - name: Publish to Hex and wait for approval
