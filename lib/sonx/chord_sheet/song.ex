@@ -161,18 +161,24 @@ defmodule Sonx.ChordSheet.Song do
   @doc "Transposes the song by delta semitones."
   @spec transpose(t(), integer(), keyword()) :: t()
   def transpose(%__MODULE__{} = song, delta, opts \\ []) do
-    accidental = Keyword.get(opts, :accidental)
-    _normalize_suffix = Keyword.get(opts, :normalize_chord_suffix, false)
-    transposed_key = nil
+    case current_key(song) do
+      nil ->
+        move(song, delta)
 
+      tonic ->
+        target = Key.transpose_tonic(tonic, delta, opts[:accidental])
+        move(song, Key.interval(tonic, target))
+    end
+  end
+
+  defp move(song, interval) do
     map_items(song, fn
       %Tag{name: "key", value: value} = tag ->
-        key = Key.parse!(value) |> Key.transpose(delta) |> Key.normalize()
-        key = if accidental, do: Key.use_accidental(key, accidental), else: key
+        key = Key.parse!(value) |> Key.transpose(interval)
         Tag.set(tag, value: Key.to_string(key))
 
       %ChordLyricsPair{} = pair ->
-        ChordLyricsPair.transpose(pair, delta, transposed_key)
+        ChordLyricsPair.transpose(pair, interval)
 
       item ->
         item
@@ -189,8 +195,7 @@ defmodule Sonx.ChordSheet.Song do
     end
 
     target = Key.wrap!(new_key)
-    delta = Key.distance(current, target)
-    transpose(song, delta, accidental: target.accidental)
+    move(song, Key.interval(current, target))
   end
 
   @doc "Sets the key metadata on the song."

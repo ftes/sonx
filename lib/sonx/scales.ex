@@ -1,335 +1,103 @@
 defmodule Sonx.Scales do
   @moduledoc """
-  Scale lookup tables mapping between keys/notes and chromatic grades (0..11).
-
-  Two main maps:
-  - `key_to_grade/0` — given a chord type, mode, accidental, and note string, returns the grade
-  - `grade_to_key/0` — given a chord type, mode, accidental, and grade, returns the note string
+  Diatonic spelling and chromatic pitch classes. A step counts letters from C
+  (or degrees from the tonic); a grade counts semitones. Both start at zero.
   """
 
   @type chord_type() :: :symbol | :solfege | :numeric | :numeral
   @type mode() :: :major | :minor
-  @type accidental_key() :: :natural | :sharp | :flat
+  @type accidental_key() :: :double_flat | :flat | :natural | :sharp | :double_sharp
+
+  @names %{
+    symbol: ~w(C D E F G A B),
+    solfege: ~w(Do Re Mi Fa Sol La Si),
+    numeric: ~w(1 2 3 4 5 6 7),
+    numeral: ~w(I II III IV V VI VII)
+  }
+  @intervals %{major: {0, 2, 4, 5, 7, 9, 11}, minor: {0, 2, 3, 5, 7, 8, 10}}
+  @marks [double_flat: "bb", flat: "b", natural: "", sharp: "#", double_sharp: "##"]
+  @offsets Map.new(Enum.with_index(Keyword.keys(@marks), -2))
+
+  @doc "Returns the list of Roman numerals I through VII."
+  def roman_numerals, do: @names.numeral
+
+  @doc false
+  def name(type, step), do: Enum.at(@names[type], step)
+
+  @doc false
+  def step(type, name), do: Enum.find_index(@names[type], &(&1 == name))
+
+  @doc false
+  def mark(accidental), do: @marks[accidental || :natural]
+
+  @doc false
+  def accidental(mark), do: Enum.find_value(@marks, fn {acc, text} -> if text == mark and text != "", do: acc end)
+
+  @doc false
+  def grade(step, accidental, mode) do
+    Integer.mod(elem(@intervals[mode], step) + @offsets[accidental || :natural], 12)
+  end
+
+  @doc false
+  def spelling(grade, step, mode) do
+    # Prefer the requested letter, even for E# or Cb. Beyond double
+    # accidentals use a simpler enharmonic spelling of the same pitch.
+    case Integer.mod(grade - elem(@intervals[mode], step) + 6, 12) - 6 do
+      -2 -> {step, :double_flat}
+      -1 -> {step, :flat}
+      0 -> {step, nil}
+      1 -> {step, :sharp}
+      2 -> {step, :double_sharp}
+      _ -> enharmonic(grade, mode, [nil, :sharp])
+    end
+  end
+
+  @doc false
+  def enharmonic(grade, mode, preferences) do
+    Enum.find_value(preferences, fn acc ->
+      if step = index(grade, mode, acc), do: {step, acc}
+    end)
+  end
+
+  @doc false
+  def index(grade, mode, accidental) do
+    Enum.find(0..6, &(grade(&1, accidental, mode) == grade))
+  end
+
+  # Keep the public lookup tables derived from the same seven intervals.
+  {tables, reverse} =
+    for {type, names} <- @names,
+        {mode, intervals} <- @intervals,
+        {acc, mark} <- @marks,
+        {name, step} <- Enum.with_index(names),
+        reduce: {%{}, %{}} do
+      {tables, reverse} ->
+        absolute? = type in [:symbol, :solfege]
+        scale = if absolute?, do: @intervals.major, else: intervals
+        grade = Integer.mod(elem(scale, step) + @offsets[acc], 12)
+        text = if absolute?, do: name <> mark, else: mark <> name
+        path = Enum.map([type, mode, acc], &Access.key(&1, %{}))
+        {put_in(tables, path ++ [name], grade), put_in(reverse, path ++ [grade], text)}
+    end
+
+  @tables tables
+  @reverse reverse
 
   @doc "Returns the key-to-grade lookup map."
-  @spec key_to_grade() :: %{
-          chord_type() => %{
-            mode() => %{
-              accidental_key() => %{String.t() => non_neg_integer()}
-            }
-          }
-        }
-  def key_to_grade do
-    %{
-      symbol: %{
-        major: %{
-          natural: %{"C" => 0, "D" => 2, "E" => 4, "F" => 5, "G" => 7, "A" => 9, "B" => 11},
-          sharp: %{"B" => 0, "C" => 1, "D" => 3, "E" => 5, "F" => 6, "G" => 8, "A" => 10},
-          flat: %{"D" => 1, "E" => 3, "F" => 4, "G" => 6, "A" => 8, "B" => 10, "C" => 11}
-        },
-        minor: %{
-          natural: %{"C" => 0, "D" => 2, "E" => 4, "F" => 5, "G" => 7, "A" => 9, "B" => 11},
-          sharp: %{"B" => 0, "C" => 1, "D" => 3, "E" => 5, "F" => 6, "G" => 8, "A" => 10},
-          flat: %{"D" => 1, "E" => 3, "F" => 4, "G" => 6, "A" => 8, "B" => 10, "C" => 11}
-        }
-      },
-      solfege: %{
-        major: %{
-          natural: %{
-            "Do" => 0,
-            "Re" => 2,
-            "Mi" => 4,
-            "Fa" => 5,
-            "Sol" => 7,
-            "La" => 9,
-            "Si" => 11
-          },
-          sharp: %{
-            "Si" => 0,
-            "Do" => 1,
-            "Re" => 3,
-            "Mi" => 5,
-            "Fa" => 6,
-            "Sol" => 8,
-            "La" => 10
-          },
-          flat: %{
-            "Re" => 1,
-            "Mi" => 3,
-            "Fa" => 4,
-            "Sol" => 6,
-            "La" => 8,
-            "Si" => 10,
-            "Do" => 11
-          }
-        },
-        minor: %{
-          natural: %{
-            "Do" => 0,
-            "Re" => 2,
-            "Mi" => 4,
-            "Fa" => 5,
-            "Sol" => 7,
-            "La" => 9,
-            "Si" => 11
-          },
-          sharp: %{
-            "Si" => 0,
-            "Do" => 1,
-            "Re" => 3,
-            "Mi" => 5,
-            "Fa" => 6,
-            "Sol" => 8,
-            "La" => 10
-          },
-          flat: %{
-            "Re" => 1,
-            "Mi" => 3,
-            "Fa" => 4,
-            "Sol" => 6,
-            "La" => 8,
-            "Si" => 10,
-            "Do" => 11
-          }
-        }
-      },
-      numeric: %{
-        major: %{
-          natural: %{"1" => 0, "2" => 2, "3" => 4, "4" => 5, "5" => 7, "6" => 9, "7" => 11},
-          sharp: %{"7" => 0, "1" => 1, "2" => 3, "3" => 5, "4" => 6, "5" => 8, "6" => 10},
-          flat: %{"2" => 1, "3" => 3, "4" => 4, "5" => 6, "6" => 8, "7" => 10, "1" => 11}
-        },
-        minor: %{
-          natural: %{"1" => 0, "2" => 2, "3" => 3, "4" => 5, "5" => 7, "6" => 8, "7" => 10},
-          sharp: %{"1" => 1, "2" => 3, "3" => 4, "4" => 6, "5" => 8, "6" => 9, "7" => 11},
-          flat: %{"2" => 1, "3" => 2, "4" => 4, "5" => 6, "6" => 7, "7" => 9, "1" => 11}
-        }
-      },
-      numeral: %{
-        major: %{
-          natural: %{"I" => 0, "II" => 2, "III" => 4, "IV" => 5, "V" => 7, "VI" => 9, "VII" => 11},
-          sharp: %{
-            "VII" => 0,
-            "I" => 1,
-            "II" => 3,
-            "III" => 5,
-            "IV" => 6,
-            "V" => 8,
-            "VI" => 10
-          },
-          flat: %{
-            "II" => 1,
-            "III" => 3,
-            "IV" => 4,
-            "V" => 6,
-            "VI" => 8,
-            "VII" => 10,
-            "I" => 11
-          }
-        },
-        minor: %{
-          natural: %{"I" => 0, "II" => 2, "III" => 3, "IV" => 5, "V" => 7, "VI" => 8, "VII" => 10},
-          sharp: %{
-            "I" => 1,
-            "II" => 3,
-            "III" => 4,
-            "IV" => 6,
-            "V" => 8,
-            "VI" => 9,
-            "VII" => 11
-          },
-          flat: %{
-            "II" => 1,
-            "III" => 2,
-            "IV" => 4,
-            "V" => 6,
-            "VI" => 7,
-            "VII" => 9,
-            "I" => 11
-          }
-        }
-      }
-    }
-  end
+  def key_to_grade, do: @tables
 
   @doc "Returns the grade-to-key lookup map."
-  @spec grade_to_key() :: %{
-          chord_type() => %{
-            mode() => %{
-              accidental_key() => %{non_neg_integer() => String.t()}
-            }
-          }
-        }
-  def grade_to_key do
-    %{
-      symbol: %{
-        major: %{
-          natural: %{0 => "C", 2 => "D", 4 => "E", 5 => "F", 7 => "G", 9 => "A", 11 => "B"},
-          sharp: %{0 => "B#", 1 => "C#", 3 => "D#", 5 => "E#", 6 => "F#", 8 => "G#", 10 => "A#"},
-          flat: %{1 => "Db", 3 => "Eb", 4 => "Fb", 6 => "Gb", 8 => "Ab", 10 => "Bb", 11 => "Cb"}
-        },
-        minor: %{
-          natural: %{0 => "C", 2 => "D", 4 => "E", 5 => "F", 7 => "G", 9 => "A", 11 => "B"},
-          sharp: %{0 => "B#", 1 => "C#", 3 => "D#", 5 => "E#", 6 => "F#", 8 => "G#", 10 => "A#"},
-          flat: %{1 => "Db", 3 => "Eb", 4 => "Fb", 6 => "Gb", 8 => "Ab", 10 => "Bb", 11 => "Cb"}
-        }
-      },
-      solfege: %{
-        major: %{
-          natural: %{
-            0 => "Do",
-            2 => "Re",
-            4 => "Mi",
-            5 => "Fa",
-            7 => "Sol",
-            9 => "La",
-            11 => "Si"
-          },
-          sharp: %{
-            0 => "Si#",
-            1 => "Do#",
-            3 => "Re#",
-            5 => "Mi#",
-            6 => "Fa#",
-            8 => "Sol#",
-            10 => "La#"
-          },
-          flat: %{
-            1 => "Reb",
-            3 => "Mib",
-            4 => "Fab",
-            6 => "Solb",
-            8 => "Lab",
-            10 => "Sib",
-            11 => "Dob"
-          }
-        },
-        minor: %{
-          natural: %{
-            0 => "Do",
-            2 => "Re",
-            4 => "Mi",
-            5 => "Fa",
-            7 => "Sol",
-            9 => "La",
-            11 => "Si"
-          },
-          sharp: %{
-            0 => "Si#",
-            1 => "Do#",
-            3 => "Re#",
-            5 => "Mi#",
-            6 => "Fa#",
-            8 => "Sol#",
-            10 => "La#"
-          },
-          flat: %{
-            1 => "Reb",
-            3 => "Mib",
-            4 => "Fab",
-            6 => "Solb",
-            8 => "Lab",
-            10 => "Sib",
-            11 => "Dob"
-          }
-        }
-      },
-      numeric: %{
-        major: %{
-          natural: %{0 => "1", 2 => "2", 4 => "3", 5 => "4", 7 => "5", 9 => "6", 11 => "7"},
-          sharp: %{0 => "#7", 1 => "#1", 3 => "#2", 5 => "#3", 6 => "#4", 8 => "#5", 10 => "#6"},
-          flat: %{1 => "b2", 3 => "b3", 4 => "b4", 6 => "b5", 8 => "b6", 10 => "b7", 11 => "b1"}
-        },
-        minor: %{
-          natural: %{0 => "1", 2 => "2", 3 => "3", 5 => "4", 7 => "5", 8 => "6", 10 => "7"},
-          sharp: %{1 => "#1", 3 => "#2", 4 => "#3", 6 => "#4", 8 => "#5", 9 => "#6", 11 => "#7"},
-          flat: %{1 => "b2", 2 => "b3", 4 => "b4", 6 => "b5", 7 => "b6", 9 => "b7", 11 => "b1"}
-        }
-      },
-      numeral: %{
-        major: %{
-          natural: %{0 => "I", 2 => "II", 4 => "III", 5 => "IV", 7 => "V", 9 => "VI", 11 => "VII"},
-          sharp: %{
-            0 => "#VII",
-            1 => "#I",
-            3 => "#II",
-            5 => "#III",
-            6 => "#IV",
-            8 => "#V",
-            10 => "#VI"
-          },
-          flat: %{
-            1 => "bII",
-            3 => "bIII",
-            4 => "bIV",
-            6 => "bV",
-            8 => "bVI",
-            10 => "bVII",
-            11 => "bI"
-          }
-        },
-        minor: %{
-          natural: %{0 => "I", 2 => "II", 3 => "III", 5 => "IV", 7 => "V", 8 => "VI", 10 => "VII"},
-          sharp: %{
-            1 => "#I",
-            3 => "#II",
-            4 => "#III",
-            6 => "#IV",
-            8 => "#V",
-            9 => "#VI",
-            11 => "#VII"
-          },
-          flat: %{
-            1 => "bII",
-            2 => "bIII",
-            4 => "bIV",
-            6 => "bV",
-            7 => "bVI",
-            9 => "bVII",
-            11 => "bI"
-          }
-        }
-      }
-    }
-  end
+  def grade_to_key, do: @reverse
 
-  @roman_numerals ~w(I II III IV V VI VII)
+  @doc "Looks up the pitch class of a note."
+  def to_grade(type, mode, accidental, note), do: @tables[type][mode][accidental][note]
 
-  @doc "Returns the list of roman numerals I through VII."
-  @spec roman_numerals() :: [String.t()]
-  def roman_numerals, do: @roman_numerals
+  @doc "Looks up the spelling of a pitch class."
+  def to_note(type, mode, accidental, grade), do: @reverse[type][mode][accidental][grade]
 
-  @doc "Looks up the grade for the given chord type, mode, accidental, and note string."
-  @spec to_grade(chord_type(), mode(), accidental_key(), String.t()) :: non_neg_integer() | nil
-  def to_grade(type, mode, accidental, note) do
-    key_to_grade()
-    |> get_in([type, mode, accidental, note])
-  end
-
-  @doc "Looks up the note string for the given chord type, mode, accidental, and grade."
-  @spec to_note(chord_type(), mode(), accidental_key(), non_neg_integer()) :: String.t() | nil
-  def to_note(type, mode, accidental, grade) do
-    grade_to_key()
-    |> get_in([type, mode, accidental, grade])
-  end
-
-  @doc """
-  Resolves a grade to a note string, using the JS fallback order:
-  accidental → natural → preferred_accidental → sharp.
-  """
-  @spec grade_to_note(chord_type(), non_neg_integer(), accidental_key() | nil, accidental_key() | nil, boolean()) ::
-          String.t()
+  @doc "Tries the explicit accidental, natural, preferred accidental and finally sharp."
   def grade_to_note(type, grade, accidental, preferred_accidental, minor?) do
     mode = if minor?, do: :minor, else: :major
-    grades_map = grade_to_key()[type][mode]
-
-    fallback_order =
-      [accidental, :natural, preferred_accidental, :sharp]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.uniq()
-
-    Enum.find_value(fallback_order, fn acc ->
-      Map.get(grades_map[acc] || %{}, grade)
-    end)
+    Enum.find_value([accidental, :natural, preferred_accidental, :sharp], &to_note(type, mode, &1, grade))
   end
 end

@@ -1,5 +1,9 @@
 # Sonx
 
+[![CI](https://github.com/ftes/sonx/actions/workflows/ci.yml/badge.svg)](https://github.com/ftes/sonx/actions/workflows/ci.yml)
+[![Hex](https://img.shields.io/hexpm/v/sonx.svg)](https://hex.pm/packages/sonx)
+[![HexDocs](https://img.shields.io/badge/docs-HexDocs-blue)](https://hexdocs.pm/sonx/)
+
 Elixir library for parsing and formatting chord sheets.
 An Elixir rewrite of [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) (v14).
 
@@ -30,6 +34,18 @@ An Elixir rewrite of [ChordSheetJS](https://github.com/martijnversluis/ChordShee
 | LaTeX ([songs](http://songs.sourceforge.net/) package) | `:latex_songs` |
 | Typst/[conchord](https://typst.app/universe/package/conchord/) | `:typst` |
 
+### Chord lines in plain text
+
+Chords over words and Ultimate Guitar use the same rule: every word on a chord
+line must be recognized. A single unknown word keeps the whole line as lyrics.
+Use capitalized note names (`Am`, `Re`) or scale degrees (`vi`, `5/1`).
+`NC` and `N.C.` count as chords. Rhythm marks (`|`, `/`, `-`, `x`) can
+accompany chords. A trailing repeat such as `x2` is appended to the last
+lyric fragment without moving the chords.
+
+Some lyrics, such as `I Am`, consist entirely of valid chords. Sonx reads
+these as chords. Use ChordPro (`[G]I Am`) to make the distinction explicit.
+
 ## Installation
 
 Add `sonx` to your list of dependencies in `mix.exs`:
@@ -37,7 +53,7 @@ Add `sonx` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:sonx, "~> 0.1"}
+    {:sonx, "~> 0.1.0"}
   ]
 end
 ```
@@ -64,12 +80,39 @@ Sonx.format(:text, song)
 ```elixir
 transposed = Sonx.transpose(song, 3)
 Sonx.get_chords(transposed)
-# => ["Cm", "A#"]
+# => ["Cm", "Bb"]
 
 changed = Sonx.change_key(song, "G")
 Sonx.get_chords(changed)
 # => ["Em", "D"]
 ```
+
+With a key directive, Sonx transposes by letter and semitone. For example,
+changing from C to F♯ sends `G/B` to `C#/E#`. Use `Sonx.change_key(song, "Gb")`
+to choose a particular spelling. Relative chords like `I V vi IV` and `1 5 6m 4`
+already follow the tonic, so transposing a song leaves them in place.
+
+### Chord notation
+
+```elixir
+alias Sonx.Chord
+
+Chord.parse!("vi7") |> Chord.to_chord_symbol("C") |> Chord.to_string()
+# => "Am7"
+
+Chord.parse!("Am7") |> Chord.to_numeral("Am") |> Chord.to_string()
+# => "i7"
+```
+
+Roman numerals count from the tonic using the major or natural minor scale.
+Lowercase indicates minor quality; it doesn't move the root. Nashville numbers
+use the relative major in minor keys (`6m` is Am in both C and Am). Solfège
+uses fixed do (`Do` is always C).
+
+In Roman notation, a second numeral names a local tonic: `V/vi` in C is E,
+the dominant of Am. Use a digit for a bass degree: `V/6` in C means `G/A`.
+The bass in `5/6` follows Nashville numbering. Accidentals can be doubled
+(`F##`, `Bbb`).
 
 ### Switching accidentals
 
@@ -148,7 +191,12 @@ All parsers produce a `Sonx.ChordSheet.Song` struct (the intermediate representa
 All formatters consume one. This makes it easy to mix and match any input format
 with any output format, and to apply transformations (transpose, key change) in between.
 
-See the `Sonx` module documentation for the full API reference.
+See the [`Sonx` module documentation](https://hexdocs.pm/sonx/Sonx.html) for the full API reference.
+
+## Contributing
+
+Run `mix setup`, then `mix check`. See [Contributing](https://github.com/ftes/sonx/blob/main/CONTRIBUTING.md)
+for the supported toolchains, integration tests and release process.
 
 ## License
 
