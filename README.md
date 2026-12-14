@@ -80,12 +80,39 @@ Sonx.format(:text, song)
 ```elixir
 transposed = Sonx.transpose(song, 3)
 Sonx.get_chords(transposed)
-# => ["Cm", "A#"]
+# => ["Cm", "Bb"]
 
 changed = Sonx.change_key(song, "G")
 Sonx.get_chords(changed)
 # => ["Em", "D"]
 ```
+
+With a key directive, Sonx transposes by letter and semitone. For example,
+changing from C to F♯ sends `G/B` to `C#/E#`. Use `Sonx.change_key(song, "Gb")`
+to choose a particular spelling. Relative chords like `I V vi IV` and `1 5 6m 4`
+already follow the tonic, so transposing a song leaves them in place.
+
+### Chord notation
+
+```elixir
+alias Sonx.Chord
+
+Chord.parse!("vi7") |> Chord.to_chord_symbol("C") |> Chord.to_string()
+# => "Am7"
+
+Chord.parse!("Am7") |> Chord.to_numeral("Am") |> Chord.to_string()
+# => "i7"
+```
+
+Roman numerals count from the tonic using the major or natural minor scale.
+Lowercase indicates minor quality; it doesn't move the root. Nashville numbers
+use the relative major in minor keys (`6m` is Am in both C and Am). Solfège
+uses fixed do (`Do` is always C).
+
+In Roman notation, a second numeral names a local tonic: `V/vi` in C is E,
+the dominant of Am. Use a digit for a bass degree: `V/6` in C means `G/A`.
+The bass in `5/6` follows Nashville numbering. Accidentals can be doubled
+(`F##`, `Bbb`).
 
 ### Switching accidentals
 

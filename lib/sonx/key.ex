@@ -1,17 +1,18 @@
 defmodule Sonx.Key do
   @moduledoc """
-  Represents a musical key, such as Eb (symbol), #3 (numeric) or VII (numeral).
-
-  Supports parsing, transposition, normalization, accidental switching,
-  and conversion between 4 chord notation types.
+  A spelled note (symbol or fixed-do solfège), or a relative scale degree
+  (Nashville number or Roman numeral). A degree's quality never changes its
+  pitch. Only the reference key determines the scale used to resolve it.
   """
 
   use TypedStruct
 
   alias Sonx.Scales
 
-  @type chord_type() :: :symbol | :solfege | :numeric | :numeral
-  @type accidental() :: :sharp | :flat | :natural
+  @type chord_type() :: Scales.chord_type()
+  @type accidental() :: Scales.accidental_key()
+  @type key_ref() :: t() | String.t() | nil
+  @relative [:numeric, :numeral]
 
   typedstruct do
     field(:grade, non_neg_integer() | nil, default: nil)
@@ -26,192 +27,64 @@ defmodule Sonx.Key do
     field(:explicit_accidental, boolean(), default: false)
   end
 
-  @key_types [:symbol, :solfege, :numeric, :numeral]
+  @notes ~r/^(Do|Re|Mi|Fa|Sol|La|Si|do|re|mi|fa|sol|la|si|[A-Ga-g])(bb|##|b|#)?(m?)$/
+  @degrees ~r/^(bb|##|b|#)?([1-7]|I{1,3}|IV|VI{0,2}|i{1,3}|iv|vi{0,2})(m?)$/
 
-  @regexes %{
-    symbol: ~r/^(?<key>(?<note>[A-Ga-g])(?<accidental>[#b])?)(?<minor>m)?$/,
-    solfege: ~r/^(?<key>(?<note>Do|Re|Mi|Fa|Sol|La|Si|do|re|mi|fa|sol|la|si)(?<accidental>[#b])?)(?<minor>m)?$/,
-    numeric: ~r/^(?<key>(?<accidental>[#b])?(?<note>[1-7]))(?<minor>m)?$/,
-    numeral: ~r/^(?<key>(?<accidental>[#b])?(?<note>I{1,3}|IV|VI{0,2}|i{1,3}|iv|vi{0,2}))$/
-  }
-
-  @no_flat_grades [4, 11]
-  @no_flat_numbers [1, 4]
-  @no_sharp_grades [5, 0]
-  @no_sharp_numbers [3, 7]
-
-  # --- Parsing ---
-
-  @doc "Parses a key string, trying all chord types. Returns nil if unparseable."
+  @doc "Parses a note or degree, returning nil for invalid input."
   @spec parse(String.t() | nil) :: t() | nil
   def parse(nil), do: nil
-  def parse(""), do: nil
 
-  def parse(key_string) do
-    trimmed = String.trim(key_string)
-    if trimmed != "", do: parse_any_type(trimmed, @key_types)
-  end
+  def parse(input) do
+    text = input |> String.trim() |> String.replace("♯", "#") |> String.replace("♭", "b")
 
-  @doc "Parses a key string or raises on failure."
-  @spec parse!(String.t()) :: t()
-  def parse!(key_string) do
-    case parse(key_string) do
-      nil -> raise "Failed to parse key: #{inspect(key_string)}"
-      key -> key
+    case Regex.run(@notes, text) do
+      [_, name, mark, quality] ->
+        type = if byte_size(name) == 1, do: :symbol, else: :solfege
+        step = Scales.step(type, String.capitalize(name))
+        build(type, step, Scales.accidental(mark), quality == "m", :major, name)
+
+      nil ->
+        parse_degree(Regex.run(@degrees, text))
     end
   end
 
-  @doc "Wraps a string or Key into a Key. Passes through Key structs."
-  @spec wrap(t() | String.t() | nil) :: t() | nil
-  def wrap(nil), do: nil
-  def wrap(%__MODULE__{} = key), do: key
-  def wrap(key_string) when is_binary(key_string), do: parse(key_string)
+  defp parse_degree([_, mark, <<digit>> = name, quality]) when digit in ?1..?7 do
+    build(:numeric, digit - ?1, Scales.accidental(mark), quality == "m", :major, name)
+  end
 
-  @doc "Wraps a string or Key into a Key, raising on failure."
+  defp parse_degree([_, mark, name, ""]) do
+    step = Scales.step(:numeral, String.upcase(name))
+    build(:numeral, step, Scales.accidental(mark), name == String.downcase(name), :major, name)
+  end
+
+  defp parse_degree(_), do: nil
+
+  defp build(type, step, acc, minor?, mode, original \\ nil) do
+    key = %__MODULE__{
+      type: type,
+      minor: minor?,
+      accidental: acc,
+      preferred_accidental: acc,
+      original_key_string: original || Scales.name(type, step)
+    }
+
+    if type in @relative do
+      %{key | number: step + 1, reference_key_mode: mode}
+    else
+      %{key | grade: 0, reference_key_grade: Scales.grade(step, acc, :major)}
+    end
+  end
+
+  @spec parse!(String.t()) :: t()
+  def parse!(text), do: parse(text) || raise("Failed to parse key: #{inspect(text)}")
+
+  @spec wrap(key_ref()) :: t() | nil
+  def wrap(%__MODULE__{} = key), do: key
+  def wrap(text), do: parse(text)
+
   @spec wrap!(t() | String.t()) :: t()
   def wrap!(%__MODULE__{} = key), do: key
-
-  def wrap!(key_string) when is_binary(key_string) do
-    case parse(key_string) do
-      nil -> raise "Failed to parse key: #{inspect(key_string)}"
-      key -> key
-    end
-  end
-
-  @doc "Calculates the semitone distance between two keys."
-  @spec distance(t() | String.t(), t() | String.t()) :: integer()
-  def distance(from, to) do
-    from_key = wrap!(from)
-    to_key = wrap!(to)
-    shift_grade(effective_grade(to_key) - effective_grade(from_key))
-  end
-
-  # --- Grade computation ---
-
-  @doc "Returns the effective chromatic grade of this key."
-  @spec effective_grade(t()) :: non_neg_integer()
-  def effective_grade(%__MODULE__{grade: nil} = key) do
-    key |> ensure_grade() |> effective_grade()
-  end
-
-  def effective_grade(%__MODULE__{grade: grade, reference_key_grade: ref}) do
-    shift_grade(grade + (ref || 0))
-  end
-
-  @doc "Shifts a grade into the 0..11 range."
-  @spec shift_grade(integer()) :: non_neg_integer()
-  def shift_grade(grade) when grade < 0, do: shift_grade(grade + 12)
-  def shift_grade(grade), do: rem(grade, 12)
-
-  # --- Transposition ---
-
-  @doc "Transposes the key by delta semitones."
-  @spec transpose(t(), integer()) :: t()
-  def transpose(key, 0), do: key
-
-  def transpose(key, delta) do
-    original_accidental = key.accidental
-    func = if delta < 0, do: &transpose_down/1, else: &transpose_up/1
-
-    transposed =
-      Enum.reduce(1..abs(delta), key, fn _, acc -> func.(acc) end)
-
-    use_accidental(transposed, original_accidental)
-  end
-
-  @doc "Transposes up by one semitone."
-  @spec transpose_up(t()) :: t()
-  def transpose_up(key) do
-    normalized = normalize(key)
-    moved = change_grade(normalized, 1)
-
-    moved =
-      if key.accidental != nil or not can_be_sharp?(moved) do
-        set(moved, accidental: nil)
-      else
-        set(moved, accidental: :sharp)
-      end
-
-    moved
-    |> set(preferred_accidental: :sharp)
-    |> normalize()
-  end
-
-  @doc "Transposes down by one semitone."
-  @spec transpose_down(t()) :: t()
-  def transpose_down(key) do
-    normalized = normalize(key)
-    moved = change_grade(normalized, -1)
-
-    moved =
-      if key.accidental != nil or not can_be_flat?(moved) do
-        set(moved, accidental: nil)
-      else
-        set(moved, accidental: :flat)
-      end
-
-    set(moved, preferred_accidental: :flat)
-  end
-
-  @doc "Changes the grade by delta."
-  @spec change_grade(t(), integer()) :: t()
-  def change_grade(%__MODULE__{reference_key_grade: ref} = key, delta) when ref != nil do
-    set(key, reference_key_grade: shift_grade(ref + delta))
-  end
-
-  def change_grade(key, delta) do
-    key = ensure_grade(key)
-    set(key, grade: shift_grade(key.grade + delta))
-  end
-
-  # --- Accidental operations ---
-
-  @doc "Sets the accidental on the key."
-  @spec use_accidental(t(), accidental()) :: t()
-  def use_accidental(key, new_accidental) do
-    key
-    |> ensure_grade()
-    |> set(accidental: new_accidental, explicit_accidental: new_accidental != nil)
-  end
-
-  @doc "Normalizes the key, removing impossible sharps/flats."
-  @spec normalize(t()) :: t()
-  def normalize(key) do
-    key = ensure_grade(key)
-
-    cond do
-      key.accidental == :sharp and not can_be_sharp?(key) ->
-        set(key, accidental: nil)
-
-      key.accidental == :flat and not can_be_flat?(key) ->
-        set(key, accidental: nil)
-
-      true ->
-        key
-    end
-  end
-
-  @doc "Returns true if this key can have a sharp accidental."
-  @spec can_be_sharp?(t()) :: boolean()
-  def can_be_sharp?(%__MODULE__{number: num}) when num != nil do
-    num not in @no_sharp_numbers
-  end
-
-  def can_be_sharp?(key) do
-    effective_grade(key) not in @no_sharp_grades
-  end
-
-  @doc "Returns true if this key can have a flat accidental."
-  @spec can_be_flat?(t()) :: boolean()
-  def can_be_flat?(%__MODULE__{number: num}) when num != nil do
-    num not in @no_flat_numbers
-  end
-
-  def can_be_flat?(key) do
-    effective_grade(key) not in @no_flat_grades
-  end
-
-  # --- Type queries ---
+  def wrap!(text), do: parse!(text)
 
   @spec type?(t(), chord_type()) :: boolean()
   def type?(key, type), do: key.type == type
@@ -219,333 +92,176 @@ defmodule Sonx.Key do
   @spec minor?(t()) :: boolean()
   def minor?(key), do: key.minor
 
-  # --- Conversion ---
+  @spec relative?(t()) :: boolean()
+  def relative?(key), do: key.type in @relative
 
-  @doc "Converts the key to a chord symbol type."
-  @spec to_chord_symbol(t(), t() | String.t() | nil) :: t()
-  def to_chord_symbol(%__MODULE__{type: :symbol} = key, _reference_key), do: key
+  @spec shift_grade(integer()) :: non_neg_integer()
+  def shift_grade(grade), do: Integer.mod(grade, 12)
 
-  def to_chord_symbol(key, reference_key) do
-    convert_to_chord_type(key, reference_key, :symbol)
+  @doc "Semitones above C for notes, or above the tonic for degrees."
+  @spec effective_grade(t()) :: non_neg_integer()
+  def effective_grade(%{number: n} = key) when n != nil, do: Scales.grade(n - 1, key.accidental, scale(key))
+  def effective_grade(key), do: shift_grade(key.grade + (key.reference_key_grade || 0))
+
+  defp scale(key), do: key.reference_key_mode || :major
+  defp step(%{number: n}) when n != nil, do: n - 1
+  defp step(key), do: Scales.index(effective_grade(key), scale(key), key.accidental)
+
+  @spec distance(t() | String.t(), t() | String.t()) :: integer()
+  def distance(from, to), do: shift_grade(effective_grade(wrap!(to)) - effective_grade(wrap!(from)))
+
+  @doc "An interval counts both letters and semitones, distinguishing e.g. C–C# from C–Db."
+  @spec interval(t(), t()) :: {integer(), integer()}
+  def interval(from, to), do: {step(to) - step(from), distance(from, to)}
+
+  @doc "Transposes a note. Relative degrees already move with their tonic."
+  @spec transpose(t(), integer() | {integer(), integer()}) :: t()
+  def transpose(%{type: type} = key, _) when type in @relative, do: key
+  def transpose(key, {0, 0}), do: key
+
+  def transpose(key, {letters, semitones}) do
+    spell(key.type, step(key) + letters, effective_grade(key) + semitones, key.minor, :major)
   end
 
-  @doc "Converts the key to a solfege type."
-  @spec to_chord_solfege(t(), t() | String.t() | nil) :: t()
-  def to_chord_solfege(%__MODULE__{type: :solfege} = key, _reference_key), do: key
+  def transpose(key, delta) when rem(delta, 12) == 0, do: key
+  def transpose(key, delta), do: change_grade(key, delta)
 
-  def to_chord_solfege(key, reference_key) do
-    convert_to_chord_type(key, reference_key, :solfege)
+  @doc "Transposes a tonic using the key signature with fewer accidentals unless a preference is given."
+  @spec transpose_tonic(t(), integer(), accidental() | nil) :: t()
+  def transpose_tonic(key, delta, nil) when rem(delta, 12) == 0, do: key
+
+  def transpose_tonic(key, delta, accidental) do
+    grade = shift_grade(effective_grade(key) + delta)
+    flats = if key.minor, do: [3, 10], else: [1, 3, 8, 10]
+    respell(key, grade, accidental || if(grade in flats, do: :flat, else: :sharp))
   end
 
-  @doc "Converts the key to numeric type."
-  @spec to_numeric(t(), t() | String.t() | nil) :: t()
-  def to_numeric(%__MODULE__{type: :numeric} = key, _reference_key), do: key
+  @spec transpose_up(t()) :: t()
+  def transpose_up(key), do: transpose(key, 1)
 
-  def to_numeric(%__MODULE__{type: :numeral} = key, _reference_key) do
-    set(key, type: :numeric)
+  @spec transpose_down(t()) :: t()
+  def transpose_down(key), do: transpose(key, -1)
+
+  @spec change_grade(t(), integer()) :: t()
+  def change_grade(key, delta) do
+    preference = key.preferred_accidental || if(delta < 0, do: :flat, else: :sharp)
+    grade = shift_grade(effective_grade(key) + delta)
+    respell(key, grade, preference)
   end
 
-  def to_numeric(key, reference_key) do
-    ref = wrap!(reference_key)
-    ref_grade = effective_grade(ref)
-    ref_mode = if ref.minor, do: :minor, else: :major
-    grade = shift_grade(effective_grade(key) - ref_grade)
+  @spec use_accidental(t(), accidental() | nil) :: t()
+  def use_accidental(key, :natural), do: use_accidental(key, nil)
 
-    set(key,
-      type: :numeric,
-      grade: grade,
-      reference_key_grade: 0,
-      accidental: nil,
-      preferred_accidental: ref.accidental,
-      reference_key_mode: ref_mode
-    )
+  def use_accidental(key, acc) do
+    {index, actual} = Scales.enharmonic(effective_grade(key), scale(key), [acc, nil, :sharp])
+    result = build(key.type, index, actual, key.minor, scale(key))
+    %{result | explicit_accidental: acc != nil, preferred_accidental: acc}
   end
 
-  @doc "Converts the key to numeral type."
-  @spec to_numeral(t(), t() | String.t() | nil) :: t()
-  def to_numeral(%__MODULE__{type: :numeral} = key, _reference_key), do: key
+  @doc "Uses a natural note where possible, otherwise the preferred accidental."
+  @spec normalize(t()) :: t()
+  def normalize(key), do: respell(key, effective_grade(key), key.preferred_accidental)
 
-  def to_numeral(%__MODULE__{type: :numeric} = key, _reference_key) do
-    set(key, type: :numeral)
+  defp respell(key, grade, preference) do
+    mode = scale(key)
+    preference = if preference in [:flat, :double_flat], do: :flat, else: :sharp
+    {index, acc} = Scales.enharmonic(grade, mode, [nil, preference])
+    %{build(key.type, index, acc, key.minor, mode) | preferred_accidental: preference}
   end
 
-  def to_numeral(key, reference_key) do
-    ref = wrap!(reference_key)
-    ref_grade = effective_grade(ref)
-    ref_mode = if ref.minor, do: :minor, else: :major
-    grade = shift_grade(effective_grade(key) - ref_grade)
+  @spec can_be_sharp?(t()) :: boolean()
+  def can_be_sharp?(key), do: Scales.index(effective_grade(key), scale(key), :sharp) != nil
 
-    set(key,
-      type: :numeral,
-      grade: grade,
-      reference_key_grade: 0,
-      accidental: nil,
-      preferred_accidental: ref.accidental,
-      reference_key_mode: ref_mode
-    )
+  @spec can_be_flat?(t()) :: boolean()
+  def can_be_flat?(key), do: Scales.index(effective_grade(key), scale(key), :flat) != nil
+
+  @spec relative_major(t()) :: t()
+  def relative_major(key), do: %{transpose(key, {2, 3}) | minor: false}
+
+  @spec relative_minor(t()) :: t()
+  def relative_minor(key), do: %{transpose(key, {-2, -3}) | minor: true}
+
+  @spec to_chord_symbol(t(), key_ref()) :: t()
+  def to_chord_symbol(key, ref), do: convert(key, :symbol, ref)
+
+  @spec to_chord_solfege(t(), key_ref()) :: t()
+  def to_chord_solfege(key, ref), do: convert(key, :solfege, ref)
+
+  @spec to_numeric(t(), key_ref()) :: t()
+  def to_numeric(key, ref), do: convert(key, :numeric, ref)
+
+  @spec to_numeral(t(), key_ref()) :: t()
+  def to_numeral(key, ref), do: convert(key, :numeral, ref)
+
+  @doc false
+  def convert(%{type: type} = key, type, _ref), do: key
+
+  def convert(%{type: source} = key, target, _ref) when source not in @relative and target not in @relative do
+    %{key | type: target}
   end
 
-  # --- String rendering ---
+  def convert(%{type: source} = key, target, ref) when source in @relative and target in @relative do
+    case wrap(ref) do
+      %__MODULE__{minor: true} = tonic -> key |> convert(:symbol, tonic) |> convert(target, tonic)
+      _ -> %{key | type: target, reference_key_mode: :major}
+    end
+  end
 
-  @doc "Converts the key to a string representation."
+  def convert(%{type: source} = key, target, ref) when source in @relative do
+    {tonic, mode} = reference(source, ref)
+    pitch = effective_grade(tonic) + Scales.grade(step(key), key.accidental, mode)
+    spell(target, step(tonic) + step(key), pitch, key.minor, :major)
+  end
+
+  def convert(key, target, ref) do
+    {tonic, mode} = reference(target, ref)
+    spell(target, step(key) - step(tonic), distance(tonic, key), key.minor, mode)
+  end
+
+  defp reference(type, ref) do
+    tonic = wrap!(ref || "C")
+
+    cond do
+      relative?(tonic) -> raise ArgumentError, "expected an absolute reference key"
+      not tonic.minor -> {tonic, :major}
+      type == :numeric -> {relative_major(tonic), :major}
+      true -> {tonic, :minor}
+    end
+  end
+
+  defp spell(type, step, grade, minor?, mode) do
+    {index, acc} = Scales.spelling(shift_grade(grade), Integer.mod(step, 7), mode)
+    build(type, index, acc, minor?, mode)
+  end
+
   @spec to_string(t(), keyword()) :: String.t()
   def to_string(key, opts \\ []) do
-    show_minor? = Keyword.get(opts, :show_minor, true)
-    unicode_accidentals? = Keyword.get(opts, :unicode_accidentals, false)
-
     note = note_string(key)
 
     note =
-      if unicode_accidentals? do
-        note
-        |> String.replace("#", "\u266F")
-        |> String.replace("b", "\u266D")
+      if Keyword.get(opts, :unicode_accidentals, false) do
+        note |> String.replace("#", "♯") |> String.replace("b", "♭")
       else
         note
       end
 
-    minor_sign = if show_minor?, do: minor_sign(key), else: ""
-    note <> minor_sign
+    if key.minor and key.type != :numeral and Keyword.get(opts, :show_minor, true), do: note <> "m", else: note
   end
 
-  @doc "Returns the note string for this key (without minor sign)."
   @spec note_string(t()) :: String.t()
-  def note_string(%__MODULE__{grade: nil, number: nil}) do
-    raise "Cannot render note: both grade and number are nil"
-  end
-
-  def note_string(%__MODULE__{grade: nil} = key) do
-    note_for_number(key)
-  end
-
   def note_string(key) do
-    minor? =
-      case key.reference_key_mode do
-        :minor -> true
-        :major -> false
-        nil -> key.minor
-      end
-
-    Scales.grade_to_note(
-      key.type,
-      effective_grade(key),
-      key.accidental,
-      key.preferred_accidental,
-      minor?
-    )
+    name = Scales.name(key.type, step(key))
+    name = if key.type == :numeral and key.minor, do: String.downcase(name), else: name
+    mark = Scales.mark(key.accidental)
+    if relative?(key), do: mark <> name, else: name <> mark
   end
 
-  # --- Equality ---
-
-  @doc "Returns true if two keys are structurally equal."
   @spec equals?(t() | nil, t() | nil) :: boolean()
-  def equals?(nil, nil), do: true
-  def equals?(nil, _), do: false
+  def equals?(nil, b), do: b == nil
   def equals?(_, nil), do: false
-
-  def equals?(a, b) do
-    a.grade == b.grade and
-      a.number == b.number and
-      a.accidental == b.accidental and
-      a.preferred_accidental == b.preferred_accidental and
-      a.type == b.type and
-      a.minor == b.minor and
-      a.reference_key_grade == b.reference_key_grade
-  end
-
-  @doc "Returns the relative major of a minor key."
-  @spec relative_major(t()) :: t()
-  def relative_major(key) do
-    key
-    |> change_grade(3)
-    |> set(minor: false)
-  end
-
-  @doc "Returns the relative minor of a major key."
-  @spec relative_minor(t()) :: t()
-  def relative_minor(key) do
-    key
-    |> change_grade(-3)
-    |> set(minor: true)
-  end
-
-  # --- Private helpers ---
-
-  defp parse_any_type(_trimmed, []), do: nil
-
-  defp parse_any_type(trimmed, [type | rest]) do
-    case parse_as_type(trimmed, type) do
-      nil -> parse_any_type(trimmed, rest)
-      key -> key
-    end
-  end
-
-  defp parse_as_type(trimmed, key_type) do
-    regex = @regexes[key_type]
-
-    case Regex.named_captures(regex, trimmed) do
-      nil ->
-        nil
-
-      captures ->
-        note = captures["note"]
-        accidental = parse_accidental(captures["accidental"])
-        minor? = minor?(note, key_type, captures["minor"])
-        resolve(note, key_type, minor?, accidental)
-    end
-  end
-
-  defp parse_accidental("#"), do: :sharp
-  defp parse_accidental("b"), do: :flat
-  defp parse_accidental(_), do: nil
-
-  defp accidental_to_string(:sharp), do: "#"
-  defp accidental_to_string(:flat), do: "b"
-  defp accidental_to_string(:natural), do: ""
-  defp accidental_to_string(nil), do: ""
-
-  # For numerals, minor is determined by case (lowercase = minor) in resolve/4
-  defp minor?(_note, :numeral, _minor), do: false
-  defp minor?(_note, _type, "m"), do: true
-  defp minor?(_note, _type, _), do: false
-
-  defp resolve(note, key_type, minor?, accidental) when key_type in [:symbol, :solfege] do
-    acc_key = accidental || :natural
-    mode = if minor?, do: :minor, else: :major
-    grade = Scales.to_grade(key_type, mode, acc_key, normalize_note_case(note, key_type))
-
-    if grade do
-      %__MODULE__{
-        grade: 0,
-        type: key_type,
-        minor: minor?,
-        accidental: accidental,
-        preferred_accidental: accidental,
-        reference_key_grade: grade,
-        original_key_string: note
-      }
-    end
-  end
-
-  defp resolve(note, key_type, minor?, accidental) when key_type in [:numeric, :numeral] do
-    number = get_number_from_key(note, key_type)
-
-    # For numeral type, determine minor from case
-    minor? =
-      if key_type == :numeral do
-        note == String.downcase(note)
-      else
-        minor?
-      end
-
-    if number do
-      %__MODULE__{
-        number: number,
-        type: key_type,
-        minor: minor?,
-        accidental: accidental,
-        preferred_accidental: accidental,
-        original_key_string: note
-      }
-    end
-  end
-
-  defp normalize_note_case(note, :solfege) do
-    String.capitalize(note)
-  end
-
-  defp normalize_note_case(note, :symbol) do
-    String.upcase(String.at(note, 0)) <> String.slice(note, 1..-1//1)
-  end
-
-  defp get_number_from_key(key_string, :numeric) do
-    case Integer.parse(key_string) do
-      {n, ""} when n >= 1 and n <= 7 -> n
-      _ -> nil
-    end
-  end
-
-  defp get_number_from_key(key_string, :numeral) do
-    upper = String.upcase(key_string)
-    numerals = Scales.roman_numerals()
-
-    case Enum.find_index(numerals, &(&1 == upper)) do
-      nil -> nil
-      idx -> idx + 1
-    end
-  end
-
-  defp ensure_grade(%__MODULE__{grade: nil, number: nil} = _key) do
-    raise "Cannot calculate grade: both grade and number are nil"
-  end
-
-  defp ensure_grade(%__MODULE__{grade: nil, number: number} = key) do
-    acc_key = key.accidental || :natural
-    mode = if key.minor, do: :minor, else: :major
-    grade = Scales.to_grade(:numeric, mode, acc_key, Integer.to_string(number))
-
-    %{key | grade: grade, number: nil}
-  end
-
-  defp ensure_grade(key), do: key
-
-  defp convert_to_chord_type(key, reference_key, target_type) do
-    acc = key.accidental
-    key = ensure_grade(key)
-    ref = wrap!(reference_key)
-
-    converted =
-      set(key,
-        reference_key_grade: shift_grade(effective_grade(key) + effective_grade(ref)),
-        grade: 0,
-        type: target_type,
-        accidental: nil,
-        preferred_accidental: acc || ref.accidental
-      )
-
-    if acc do
-      set(converted, preferred_accidental: acc, accidental: nil)
-    else
-      converted
-    end
-  end
-
-  defp note_for_number(%__MODULE__{number: nil}) do
-    raise "Cannot render note: number is nil"
-  end
-
-  defp note_for_number(%__MODULE__{type: :numeric} = key) do
-    accidental_to_string(key.accidental) <> Integer.to_string(key.number)
-  end
-
-  defp note_for_number(%__MODULE__{type: :numeral} = key) do
-    numerals = Scales.roman_numerals()
-    numeral = Enum.at(numerals, key.number - 1)
-
-    numeral =
-      if key.minor do
-        String.downcase(numeral)
-      else
-        numeral
-      end
-
-    accidental_to_string(key.accidental) <> numeral
-  end
-
-  defp minor_sign(%__MODULE__{minor: false}), do: ""
-  defp minor_sign(%__MODULE__{type: :numeral}), do: ""
-  defp minor_sign(%__MODULE__{type: type}) when type in [:symbol, :solfege], do: "m"
-  defp minor_sign(%__MODULE__{type: :numeric} = _key), do: "m"
-
-  defp set(key, attrs) do
-    Enum.reduce(attrs, key, fn {field, value}, acc ->
-      Map.put(acc, field, value)
-    end)
-  end
+  def equals?(a, b), do: a.type == b.type and a.minor == b.minor and note_string(a) == note_string(b)
 
   defimpl String.Chars do
-    def to_string(key) do
-      Sonx.Key.to_string(key)
-    end
+    def to_string(key), do: Sonx.Key.to_string(key)
   end
 end

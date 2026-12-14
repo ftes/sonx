@@ -17,7 +17,7 @@ defmodule Sonx do
       iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[Am]Hello [G]world")
       iex> transposed = Sonx.transpose(song, 3)
       iex> Sonx.get_chords(transposed)
-      ["Cm", "A#"]
+      ["Cm", "Bb"]
       iex> changed = Sonx.change_key(song, "G")
       iex> Sonx.get_chords(changed)
       ["Em", "D"]

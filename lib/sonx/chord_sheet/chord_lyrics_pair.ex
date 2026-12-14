@@ -36,7 +36,7 @@ defmodule Sonx.ChordSheet.ChordLyricsPair do
   end
 
   @doc "Transposes the chord by delta semitones."
-  @spec transpose(t(), integer(), Key.t() | nil, keyword()) :: t()
+  @spec transpose(t(), integer() | {integer(), integer()}, Key.t() | nil, keyword()) :: t()
   def transpose(%__MODULE__{} = pair, delta, key \\ nil, opts \\ []) do
     normalize_suffix? = Keyword.get(opts, :normalize_chord_suffix, false)
 
@@ -66,7 +66,7 @@ defmodule Sonx.ChordSheet.ChordLyricsPair do
 
       chord_obj ->
         changed = func.(chord_obj)
-        %{pair | chords: Chord.to_string(changed)}
+        if changed == chord_obj, do: pair, else: %{pair | chords: Chord.to_string(changed)}
     end
   end
 

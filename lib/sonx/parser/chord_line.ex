@@ -10,7 +10,7 @@ defmodule Sonx.Parser.ChordLine do
   # so neither building nor using the Hex package requires the submodule.
   @external_resource Path.join(__DIR__, "suffix-mapping.txt")
   # Chord.parse/1 consumes the leading flat of b69(#11) and b69sus as part of the root.
-  @extra_suffixes ~w[69(#11) 69sus madd9 mMaj7 mmaj7 Δ Δ7 Δ9 Δ11 Δ13]
+  @extra_suffixes ~w[69(#11) 69sus 6/9 madd9 mMaj7 mmaj7 maj11 7alt ° °7 ø ø7 Δ Δ7 Δ9 Δ11 Δ13]
   @suffixes @external_resource
             |> File.read!()
             |> String.split(~r/[,\s]+/, trim: true)

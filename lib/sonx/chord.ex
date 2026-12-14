@@ -1,6 +1,8 @@
 defmodule Sonx.Chord do
   @moduledoc """
-  Represents a chord, consisting of a root key, optional bass key, and suffix.
+  Represents a chord with a root, suffix, and optional slash component.
+  The slash is a bass note except in applied Roman chords such as `V/vi`,
+  where it names the local tonic. Use `V/6` for a bass on the sixth degree.
 
   Supports parsing, transposition, normalization, accidental switching,
   and conversion between chord notation types (symbol, solfege, numeric, numeral).
@@ -38,7 +40,7 @@ defmodule Sonx.Chord do
   def clone(chord), do: %{chord | root: chord.root, bass: chord.bass}
 
   @doc "Transposes the chord by the specified number of semitones."
-  @spec transpose(t(), integer()) :: t()
+  @spec transpose(t(), integer() | {integer(), integer()}) :: t()
   def transpose(chord, delta) do
     transform(chord, fn key -> Key.transpose(key, delta) end)
   end
@@ -88,88 +90,93 @@ defmodule Sonx.Chord do
   @spec numeral?(t()) :: boolean()
   def numeral?(chord), do: type?(chord, :numeral)
 
+  @doc "True for a Roman numeral relative to another Roman numeral, e.g. V/vi."
+  @spec applied?(t()) :: boolean()
+  def applied?(%{root: %Key{type: :numeral}, bass: %Key{type: :numeral}}), do: true
+  def applied?(_), do: false
+
   @doc "Converts the chord to a chord symbol notation."
   @spec to_chord_symbol(t(), Key.t() | String.t() | nil) :: t()
-  def to_chord_symbol(%__MODULE__{} = chord, _ref) when chord.root == nil, do: chord
-
-  def to_chord_symbol(chord, reference_key) do
-    if chord_symbol?(chord) do
-      clone(chord)
-    else
-      ref = prepare_reference_key(reference_key)
-
-      %{
-        chord
-        | root: Key.to_chord_symbol(chord.root, ref),
-          bass: if(chord.bass, do: Key.to_chord_symbol(chord.bass, ref))
-      }
-      |> normalize(reference_key)
-    end
-  end
+  def to_chord_symbol(chord, reference_key), do: convert(chord, :symbol, reference_key)
 
   @doc "Converts the chord to solfege notation."
   @spec to_chord_solfege(t(), Key.t() | String.t() | nil) :: t()
-  def to_chord_solfege(chord, reference_key) do
-    if chord_solfege?(chord) do
-      clone(chord)
-    else
-      ref = prepare_reference_key(reference_key)
-
-      %{
-        chord
-        | root: if(chord.root, do: Key.to_chord_solfege(chord.root, ref)),
-          bass: if(chord.bass, do: Key.to_chord_solfege(chord.bass, ref))
-      }
-      |> normalize(reference_key)
-    end
-  end
+  def to_chord_solfege(chord, reference_key), do: convert(chord, :solfege, reference_key)
 
   @doc "Converts the chord to numeric notation."
   @spec to_numeric(t(), Key.t() | String.t() | nil) :: t()
-  def to_numeric(chord, reference_key) do
-    cond do
-      numeric?(chord) ->
-        clone(chord)
-
-      numeral?(chord) ->
-        transform(chord, fn key -> Key.to_numeric(key, nil) end)
-
-      true ->
-        ref = prepare_reference_key(reference_key)
-
-        %{
-          chord
-          | root: if(chord.root, do: Key.to_numeric(chord.root, ref)),
-            bass: if(chord.bass, do: Key.to_numeric(chord.bass, ref))
-        }
-    end
-  end
+  def to_numeric(chord, reference_key), do: convert(chord, :numeric, reference_key)
 
   @doc "Converts the chord to numeral notation."
   @spec to_numeral(t(), Key.t() | String.t() | nil) :: t()
-  def to_numeral(chord, reference_key) do
-    cond do
-      numeral?(chord) ->
-        clone(chord)
+  def to_numeral(chord, reference_key), do: convert(chord, :numeral, reference_key)
 
-      numeric?(chord) ->
-        transform(chord, fn key -> Key.to_numeral(key, nil) end)
+  defp convert(chord, target, ref) do
+    cond do
+      type?(chord, target) ->
+        chord
+
+      applied?(chord) ->
+        local = Key.to_chord_symbol(chord.bass, ref)
+        %{chord | bass: nil} |> convert(:symbol, local) |> convert(target, ref)
 
       true ->
-        ref = prepare_reference_key(reference_key)
-
-        %{
-          chord
-          | root: if(chord.root, do: Key.to_numeral(chord.root, ref)),
-            bass: if(chord.bass, do: Key.to_numeral(chord.bass, ref))
-        }
+        root = if chord.root, do: Key.convert(chord.root, target, ref)
+        bass = if chord.bass, do: convert_bass(chord, target, ref)
+        %{chord | root: root, bass: bass} |> convert_quality(target)
     end
   end
 
-  @doc "Returns whether the chord's root is minor."
+  defp convert_bass(chord, target, ref) do
+    # A numeric bass written under a Roman chord follows the tonic, even
+    # in minor. A standalone Nashville number follows the relative major.
+    bass = %{chord.bass | minor: false}
+    bass = if numeral?(chord), do: %{bass | type: :numeral}, else: bass
+    converted = Key.convert(bass, target, ref)
+    if target == :numeral and chord.root != nil, do: %{converted | type: :numeric}, else: converted
+  end
+
+  defp convert_quality(%{root: nil} = chord, _target), do: chord
+
+  defp convert_quality(chord, :numeral) do
+    suffix = chord.suffix || ""
+    minor? = chord.root.minor or diminished?(suffix)
+    extension = if minor_suffix?(suffix), do: strip_minor(suffix), else: suffix
+    %{chord | root: %{chord.root | minor: minor?}, suffix: if(extension != "", do: extension)}
+  end
+
+  defp convert_quality(chord, _target) do
+    suffix = chord.suffix || ""
+
+    cond do
+      diminished?(suffix) -> %{chord | root: %{chord.root | minor: false}}
+      not chord.root.minor or minor_suffix?(suffix) -> chord
+      String.starts_with?(suffix, "ma") -> %{chord | suffix: String.replace_prefix(suffix, "ma", "mMa")}
+      true -> %{chord | suffix: "m" <> suffix}
+    end
+  end
+
+  defp diminished?(suffix), do: String.starts_with?(suffix, ["dim", "°", "ø", "o7"])
+
+  @doc false
+  def minor_suffix?(nil), do: false
+  def minor_suffix?("madd" <> _), do: true
+  def minor_suffix?("ma" <> _), do: false
+  def minor_suffix?("m" <> _), do: true
+  def minor_suffix?("-5" <> _), do: false
+  def minor_suffix?("-" <> _), do: true
+  def minor_suffix?(_), do: false
+
+  defp strip_minor("mMaj" <> rest), do: "maj" <> rest
+  defp strip_minor("minor" <> rest), do: rest
+  defp strip_minor("min" <> rest), do: rest
+  defp strip_minor("mi" <> rest), do: rest
+  defp strip_minor(<<_, rest::binary>>), do: rest
+
+  @doc "Returns whether the chord is minor. Diminished Roman numerals also use lowercase."
   @spec minor?(t()) :: boolean()
   def minor?(%__MODULE__{root: nil}), do: false
-  def minor?(%__MODULE__{root: root}), do: Key.minor?(root)
+  def minor?(%__MODULE__{root: root, suffix: suffix}), do: Key.minor?(root) and not diminished?(suffix || "")
 
   @doc "Converts the chord to its string representation."
   @spec to_string(t(), keyword()) :: String.t()
@@ -179,9 +186,10 @@ defmodule Sonx.Chord do
     chord_string =
       if chord.root do
         suffix = chord.suffix || ""
-        show_minor? = not String.starts_with?(suffix, "m")
+        show_minor? = not minor_suffix?(suffix)
         root_str = Key.to_string(chord.root, show_minor: show_minor?, unicode_accidentals: unicode_accidentals?)
-        root_str <> suffix
+        # "Do7" is fixed-do C7, not a diminished D.
+        if root_str == "D" and suffix == "o7", do: "Ddim7", else: root_str <> suffix
       else
         ""
       end
@@ -212,11 +220,9 @@ defmodule Sonx.Chord do
 
   # --- Private ---
 
-  defp type?(chord, type) do
-    root_ok = chord.root == nil or Key.type?(chord.root, type)
-    bass_ok = chord.bass == nil or Key.type?(chord.bass, type)
-    root_ok and bass_ok
-  end
+  defp type?(%{root: nil, bass: nil}, _type), do: false
+  defp type?(%{root: nil, bass: bass}, type), do: Key.type?(bass, type)
+  defp type?(%{root: root}, type), do: Key.type?(root, type)
 
   defp transform(chord, func) do
     %{
@@ -224,13 +230,6 @@ defmodule Sonx.Chord do
       | root: if(chord.root, do: func.(chord.root)),
         bass: if(chord.bass, do: func.(chord.bass))
     }
-  end
-
-  defp prepare_reference_key(nil), do: nil
-
-  defp prepare_reference_key(ref) do
-    key = Key.wrap!(ref)
-    if Key.minor?(key), do: Key.relative_major(key), else: key
   end
 
   defimpl String.Chars do

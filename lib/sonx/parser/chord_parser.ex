@@ -9,6 +9,10 @@ defmodule Sonx.Parser.ChordParser do
 
   accidental =
     choice([
+      string("##"),
+      string("bb"),
+      string("♯♯") |> replace("##"),
+      string("♭♭") |> replace("bb"),
       string("#"),
       string("b"),
       string("♯") |> replace("#"),
@@ -34,19 +38,28 @@ defmodule Sonx.Parser.ChordParser do
 
   # Explicitly marked chords allow custom suffixes. ChordLine restricts
   # these to known spellings when a token could also be a lyric.
-  extension = utf8_string([?a..?z, ?A..?Z, ?0..?9, ?#, ?+, ?-, ?♭, ?♯, ?Δ], min: 1)
+  extension = utf8_string([?a..?z, ?A..?Z, ?0..?9, ?#, ?+, ?-, ?♭, ?♯, ?Δ, ?°, ?ø], min: 1)
 
   suffix =
-    repeat(choice([extension, string("(") |> concat(extension) |> string(")")]))
+    optional(string("6/9"))
+    |> repeat(choice([extension, string("(") |> concat(extension) |> string(")")]))
     |> reduce({Enum, :join, [""]})
 
-  # All four notations share one grammar. Reusing the same note parser on
-  # both sides of the slash rules out mixed forms like C/1.
+  # In Roman notation V/vi is an applied chord and V/6 specifies a bass.
   variants =
     for {type, note} <- notes do
       note = reduce(note, {Enum, :join, [""]})
       bass = ignore(string("/")) |> concat(note)
-      rooted = note |> concat(suffix) |> optional(bass)
+
+      slash =
+        if type == :numeral do
+          numeric = ignore(string("/")) |> concat(notes[:numeric]) |> reduce({Enum, :join, [""]})
+          choice([bass, numeric])
+        else
+          bass
+        end
+
+      rooted = note |> concat(suffix) |> optional(slash)
       choice([rooted, bass]) |> reduce({:build_chord, [type]})
     end
 
@@ -73,16 +86,11 @@ defmodule Sonx.Parser.ChordParser do
   defp build_chord([bass], _type), do: %Chord{bass: Key.parse(bass)}
 
   defp build_chord([root, suffix | bass], type) do
-    # Roman numerals encode their mode in the case of the root.
-    minor? = type != :numeral and minor_suffix?(suffix)
-    key = if minor?, do: root <> "m", else: root
-    %Chord{root: Key.parse(key), suffix: normalize_suffix(suffix), bass: Key.parse(List.first(bass))}
+    key = Key.parse!(root)
+    suffix = normalize_suffix(suffix)
+    minor? = if type == :numeral, do: key.minor, else: Chord.minor_suffix?(suffix)
+    %Chord{root: %{key | minor: minor?}, suffix: suffix, bass: Key.parse(List.first(bass))}
   end
-
-  defp minor_suffix?("madd" <> _), do: true
-  defp minor_suffix?("ma" <> _), do: false
-  defp minor_suffix?("m" <> _), do: true
-  defp minor_suffix?(_), do: false
 
   defp normalize_suffix(""), do: nil
 

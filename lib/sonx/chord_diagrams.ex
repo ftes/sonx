@@ -100,6 +100,7 @@ defmodule Sonx.ChordDiagrams do
   def lookup_frets(chord_name) do
     case Sonx.Chord.parse(chord_name) do
       nil -> nil
+      %{root: nil} -> nil
       %{bass: bass} = chord when not is_nil(bass) -> lookup_slash(chord) || lookup_base(chord)
       chord -> lookup_base(chord)
     end

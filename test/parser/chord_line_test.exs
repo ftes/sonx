@@ -82,6 +82,8 @@ defmodule Sonx.Parser.ChordLineTest do
           "Fadd9 Faug (C/G) G7(b9) D/F# /F#",
           "Do#m Reb/Sol Fa Si",
           "Imaj7 V/vi vi bVII",
+          "V/6 vii°7 viiø7 #iv7b5 C6/9 G7alt Cmaj11",
+          "E# F## Gbb B♭♭",
           "1 5/1 6m #4/b3",
           "C | G / - x C",
           "NC N.C. Am"
@@ -91,6 +93,12 @@ defmodule Sonx.Parser.ChordLineTest do
       assert Enum.map(parsed.items, & &1.chords) == String.split(line)
       assert Enum.all?(parsed.items, &(&1.lyrics == ""))
     end
+  end
+
+  test "transposed diminished chords reparse as chords rather than solfège or lyrics", %{format: format} do
+    song = format |> Sonx.parse!("Co7/Eb G7") |> Sonx.transpose(2)
+    output = Sonx.format(format, song)
+    assert pairs(format, output) == [{"Ddim7/F", ""}, {"A7", ""}]
   end
 
   test "a repeat preserves leading lyrics, spacing and the original marker", %{format: format} do
