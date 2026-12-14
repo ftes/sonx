@@ -46,11 +46,11 @@ defmodule RehearsalRoom do
     #{Sonx.format(:typst, song, chord_diagrams: diagrams)}
     """
 
-    key = if Sonx.key(original), do: "#{Sonx.key(original)} → #{Sonx.key(song)}", else: "Key unknown"
+    key = if Sonx.key(original), do: "Key: #{Sonx.key(original)} → #{Sonx.key(song)}", else: "No key specified"
     chords = Enum.join(Sonx.get_chords(song), " · ")
 
     %{
-      summary: if(chords == "", do: "Add some chords to the song", else: "#{key}   |   #{chords}"),
+      summary: if(chords == "", do: "No chords recognized. Check the input format.", else: "#{key}   |   Chords used: #{chords}"),
       exports: %{
         "ChordPro" => Sonx.format(:chord_pro, song),
         "Chords over words" => Sonx.format(:chords_over_words, song),
@@ -91,7 +91,7 @@ defmodule RehearsalRoom do
             data_selection: { body: true, defs: true, css: true, js: false }
           });
           const pdf = await typst.pdf({ mainContent });
-          if (!svg || !pdf?.length) throw new Error("Check the Typst source below.");
+          if (!svg || !pdf?.length) throw new Error("Open “View source” and select Typst to check the source.");
           self.postMessage({ svg, pdf });
         } catch (error) {
           self.postMessage({ error: String(error) });
@@ -135,22 +135,22 @@ defmodule RehearsalRoom do
             <select aria-label="Input format">
               <option>ChordPro</option><option>Chords over words</option><option>Ultimate Guitar</option>
             </select>
-            <label for="shift">Semitones <b>+2</b></label>
+            <label for="shift">Transpose (semitones): <b>+2</b></label>
             <input id="shift" type="range" min="-6" max="6" value="2">
-            <label><input type="checkbox" checked> Diagrams</label>
+            <label><input type="checkbox" checked> Guitar diagrams</label>
           </div>
           <div class="panes">
-            <textarea spellcheck="false" aria-label="Song"></textarea>
-            <div class="paper"><img hidden alt="Typeset chord sheet"></div>
+            <textarea spellcheck="false" aria-label="Original song"></textarea>
+            <div class="paper"><img hidden alt="Chord sheet at the selected transposition"></div>
           </div>
           <output></output>
           <div class="row" style="margin:10px 0">
-            <button type="button" aria-expanded="false">Expand</button>
+            <button type="button" aria-expanded="false">Expand preview</button>
             <span role="status">Loading Typst…</span>
             <a hidden download="song.pdf">Download PDF</a>
           </div>
           <details>
-            <summary>Export this arrangement</summary>
+            <summary>View source</summary>
             <select aria-label="Output format"></select>
             <pre></pre>
           </details>
@@ -161,7 +161,7 @@ defmodule RehearsalRoom do
       const output = get("details select"), diagrams = get("input[type=checkbox]");
       get("button").onclick = event => {
         const expanded = get(".panes").classList.toggle("expanded");
-        event.target.textContent = expanded ? "Compact" : "Expand";
+        event.target.textContent = expanded ? "Compact preview" : "Expand preview";
         event.target.setAttribute("aria-expanded", expanded);
       };
 
@@ -189,7 +189,7 @@ defmodule RehearsalRoom do
       diagrams.onchange = () => update();
 
       image.onerror = () => {
-        status.textContent = "Could not display the preview. Try the PDF.";
+        status.textContent = "Preview unavailable. You can still download the PDF.";
       };
       const script = new Blob([`(${compileSheets.toString()})()`], { type: "text/javascript" });
       const url = URL.createObjectURL(script);
@@ -220,7 +220,7 @@ defmodule RehearsalRoom do
         image.src = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));
         link.href = URL.createObjectURL(new Blob([data.pdf], { type: "application/pdf" }));
         image.hidden = link.hidden = false;
-        status.textContent = "Typeset in your browser";
+        status.textContent = "Preview ready";
       };
       worker.onerror = () => {
         status.textContent = "Could not start Typst. Check your connection and rerun the cell.";
@@ -249,14 +249,16 @@ defmodule RehearsalRoom do
 end
 ```
 
-## Find your singing key
+## Find a comfortable key
 
-Evaluate the cell below. The singer wants *Last Ferry* two semitones higher. Look for `G/B`
-in the editor and `A/C#` on the sheet. Drag the slider back to zero to compare.
+Try singing *Last Ferry* two semitones higher. Evaluate the cell below to open
+the editor. The original is in C major. With the slider at **+2**, the preview
+shows the song in D major. Set it to **0** to see the original chords.
 
-The first preview downloads [Typst.ts](https://github.com/Myriad-Dreamin/typst.ts),
-WebAssembly and fonts from jsDelivr, and [conchord](https://typst.app/universe/package/conchord/)
-from the Typst registry. Your browser typesets the song. No Typst installation required.
+The first preview needs an internet connection. Your browser downloads
+[Typst.ts](https://github.com/Myriad-Dreamin/typst.ts), its WebAssembly modules
+and fonts from jsDelivr, and [conchord](https://typst.app/universe/package/conchord/)
+from the Typst registry. You don't need to install Typst.
 
 ```elixir
 original = Sonx.parse!(:chord_pro, """
@@ -278,36 +280,53 @@ RehearsalRoom.new(original)
 
 ## Try three experiments
 
-1. **Move the bass.** Replace `G/B` with `G/D`. At +2 the root stays A, but the
-   bass changes from C♯ to E. Toggle **Diagrams** to give the lyrics more room.
-2. **Move a chord over a word.** Switch to **Chords over words** and add spaces
-   before the second chord. Watch its position change on the sheet. Open
-   **Export this arrangement** and check where the brackets land in ChordPro.
-3. **Keep the harmony relative.** Switch back to **ChordPro**, turn off diagrams
-   and append `[I]One [V/7]two [vi]three [IV]four`. Move the slider. Unlike the
-   letter names, these degrees already follow the key.
+The slider changes the preview, not the text in the editor. Each input format
+has its own draft. Switching formats restores that draft; rerunning the cell
+resets all three.
 
-Each input format keeps its own draft until you rerun the widget. Use **Expand**
-for a larger sheet, or **Download PDF** for the full arrangement.
+1. **Transpose a slash chord.** In `G/B`, G is the root and B is the bass note.
+   At **+2**, `G/B` becomes `A/C#`: G moves up to A, and B moves up to C♯.
+   Keep the slider at **+2** and replace `G/B` with `G/D` in the editor.
+   Now `G/D` becomes `A/E`: G moves up to A, and D moves up to E.
+2. **Choose where a chord starts.** Switch to **Chords over words** and set the
+   slider to **0**. In the first verse, move `G/B` from above *leaves* to above
+   *at* by inserting seven spaces before it. Open **View source** and select
+   **ChordPro**. You should see `Last boat leaves [G/B]at nine`.
+3. **Compare chord names with scale degrees.** Switch back to **ChordPro**,
+   uncheck **Guitar diagrams** and add `[I]One [V/7]two [vi]three [IV]four`
+   on a new line. Move the slider from **0** to **+2**. The first chord of the
+   verse changes from C to D. The `I` on your new line still means the first
+   degree of the key, so it now represents D without changing how it's written.
+
+Use **Expand preview** for a larger view or **Download PDF** to save the sheet.
+To copy the transposed song in another format, choose that format under **View source**.
 
 ## Use the same transformations in Elixir
 
-These examples start from the original sample above. To use your edited arrangement,
-copy its ChordPro export into the sample cell.
+The examples below use `original` from the Elixir cell above. Edits in the
+interactive editor don't change that variable.
+
+Transpose *Last Ferry* from C major to G♭ major. `Sonx.get_chords/1` lists
+each chord once, in the order it first appears.
 
 ```elixir
 original |> Sonx.change_key("Gb") |> Sonx.get_chords()
 ```
 
-`change_key/2` needs a key directive. To transpose by semitones without one,
-use `Sonx.transpose/2`. To change spelling without changing pitch, use `Sonx.use_accidental/2`.
+`Sonx.change_key/2` requires a key directive and preserves the song's major
+or minor mode. If the song has no key directive, you can still shift it by
+a number of semitones with `Sonx.transpose/2`.
+
+To change the spelling without changing the pitch, use `Sonx.use_accidental/2`.
+Here `C#` and `G#` become `Db` and `Ab`.
 
 ```elixir
 sharp = Sonx.parse!(:chord_pro, "[C#]Hello [G#]world")
 Sonx.get_chords(Sonx.use_accidental(sharp, :flat))
 ```
 
-Save an arrangement as JSON and open it again:
+Transpose the original song up two semitones, convert it to JSON, then read
+it back and print the result as plain text:
 
 ```elixir
 json = original |> Sonx.transpose(2) |> Sonx.to_json()
