@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.1] 2026-12-14
 
 ### Added
 - Livebook examples for rendering HTML and an interactive editor with HTML and Typst previews, live transposition and PDF downloads.
