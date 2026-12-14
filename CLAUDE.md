@@ -5,6 +5,7 @@ Elixir port of [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) (
 ## Commands
 
 - `mix setup` — fetch dependencies
+- `mix usage_rules.sync --yes` — refresh `.agents/skills` after dependency changes. Keep `mix.lock.oldest` at the runtime dependency floors (see `CONTRIBUTING.md`).
 - `mix check` — lint and test, as in GitHub Actions (`mix precommit` is an alias)
 - `mix lint` — format check, dependencies, compile, strict Credo, docs, Hex package build and Dialyzer
 - `mix test` — doctests, unit, round-trip and property tests

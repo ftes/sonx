@@ -13,7 +13,22 @@ dependencies, compilation, strict Credo, docs and Dialyzer. It also unpacks the 
 and compiles it in `prod` to catch missing files, such as the chord suffix table.
 
 GitHub Actions runs `mix check` on the current toolchain and `mix test --warnings-as-errors`
-on Elixir 1.19 / OTP 27 (`.tool-versions.oldest`). Both use `mix.lock`.
+on Elixir 1.19 / OTP 27 (`.tool-versions.oldest`). The oldest lane uses `mix.lock.oldest`
+to test the lowest non-retired runtime versions. Development tools can differ between locks.
+
+Renovate updates `mix.lock` using the shared `elixir-lib` preset. When changing a dependency
+floor, use a temporary checkout with the oldest toolchain and lock copied over the defaults.
+Pin runtime dependencies to their minimums, run `mix deps.update --all`, restore the ranges
+in `mix.exs`, then run `mix deps.get --check-locked` and `mix test --warnings-as-errors`.
+Commit the resulting lock as `mix.lock.oldest`.
+
+Run `mix usage_rules.sync --yes` after dependency changes. `mix check` verifies the generated
+skill under `.agents/skills`; CI syncs it for Renovate PRs. Edit `usage-rules.md` directly
+for guidance shipped to Sonx users.
+
+Automated reviews of same-repository PRs require the OpenCode GitHub App and the
+`CLAUDE_CODE_OAUTH_TOKEN` Actions secret. The default-branch workflow reads the diff as
+text and publishes the review in a separate job.
 
 ## Tests
 
