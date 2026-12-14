@@ -1,7 +1,7 @@
 defmodule Sonx.MixProject do
   use Mix.Project
 
-  @version "0.1.6"
+  @version "0.2.0"
   @source_url "https://github.com/ftes/sonx"
 
   def project do
