@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The Livebook demo uses Sonx 0.2, includes Typst output and runs its examples independently of the converter form.
+
 ## [0.2.0] 2026-12-14
 
 ### Added

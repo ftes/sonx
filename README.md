@@ -88,8 +88,11 @@ Sonx.get_chords(changed)
 ```
 
 With a key directive, Sonx transposes by letter and semitone. For example,
-changing from C to F♯ sends `G/B` to `C#/E#`. Use `Sonx.change_key(song, "Gb")`
-to choose a particular spelling. Relative chords like `I V vi IV` and `1 5 6m 4`
+changing from C to F♯ sends `G/B` to `C#/E#`. To prefer G♭ instead, use
+`Sonx.transpose(song, 6, accidental: :flat)` or `Sonx.change_key(song, "Gb")`.
+`change_key/2` requires a key directive and preserves the original mode:
+changing C major to the tonic A gives A major, even if you pass `"Am"`.
+Relative chords like `I V vi IV` and `1 5 6m 4`
 already follow the tonic, so transposing a song leaves them in place.
 
 ### Chord notation
@@ -125,7 +128,7 @@ Sonx.get_chords(flat)
 
 ### HTML formatting with CSS
 
-The HTML formatters provide default CSS via `css_string/1`:
+The HTML formatters provide default CSS via `css_string/0`:
 
 ```elixir
 alias Sonx.Formatter.HtmlDivFormatter
@@ -136,7 +139,7 @@ css = HtmlDivFormatter.css_string()
 "<style>#{css}</style>\n#{html}"
 ```
 
-`HtmlTableFormatter.css_string/1` works the same way.
+`HtmlTableFormatter.css_string/0` works the same way.
 
 ### Chord diagrams
 
