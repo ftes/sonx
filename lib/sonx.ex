@@ -6,27 +6,28 @@ defmodule Sonx do
 
   ## Examples
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: My Song}\\n{key: C}\\n[Am]Hello [G]world")
+      iex> line = "[C]Two bikes [G/B]lean against the rail"
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: Last Ferry}\\n{key: C}\\n" <> line)
       iex> Sonx.title(song)
-      "My Song"
+      "Last Ferry"
       iex> Sonx.get_chords(song)
-      ["Am", "G"]
+      ["C", "G/B"]
       iex> Sonx.format(:text, song)
-      "My Song\\n\\nAm    G\\nHello world"
+      "Last Ferry\\n\\nC         G/B\\nTwo bikes lean against the rail"
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[Am]Hello [G]world")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[C]Two bikes [G/B]lean against the rail")
       iex> transposed = Sonx.transpose(song, 3)
       iex> Sonx.get_chords(transposed)
-      ["Cm", "Bb"]
+      ["Eb", "Bb/D"]
       iex> changed = Sonx.change_key(song, "G")
       iex> Sonx.get_chords(changed)
-      ["Em", "D"]
+      ["G", "D/F#"]
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: Test}\\n[Am]Hello")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: Last Ferry}\\n[C]Two bikes")
       iex> json = Sonx.to_json(song)
       iex> {:ok, restored} = Sonx.from_json(json)
       iex> Sonx.title(restored)
-      "Test"
+      "Last Ferry"
   """
 
   alias Sonx.ChordSheet.Metadata
@@ -102,17 +103,17 @@ defmodule Sonx do
 
   ## Examples
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: My Song}\\n[Am]Hello")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: Last Ferry}\\n[C]Two bikes")
       iex> Sonx.title(song)
-      "My Song"
+      "Last Ferry"
 
-      iex> {:ok, song} = Sonx.parse(:chords_over_words, "Am\\nHello")
+      iex> {:ok, song} = Sonx.parse(:chords_over_words, "C\\nTwo bikes")
       iex> Sonx.get_chords(song)
-      ["Am"]
+      ["C"]
 
-      iex> {:ok, song} = Sonx.parse(:ultimate_guitar, "[Verse]\\nAm\\nHello")
+      iex> {:ok, song} = Sonx.parse(:ultimate_guitar, "[Verse]\\nC\\nTwo bikes")
       iex> Sonx.get_chords(song)
-      ["Am"]
+      ["C"]
   """
   @spec parse(parser_format(), String.t(), keyword()) :: {:ok, Song.t()} | {:error, term()}
   def parse(format, input, opts \\ [])
@@ -153,17 +154,17 @@ defmodule Sonx do
 
   ## Examples
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: Test}\\n[Am]Hello [G]world")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "{title: Last Ferry}\\n[C]Two bikes [G/B]lean against the rail")
       iex> Sonx.format(:text, song)
-      "Test\\n\\nAm    G\\nHello world"
+      "Last Ferry\\n\\nC         G/B\\nTwo bikes lean against the rail"
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "[Am]Hello")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "[C]Two bikes")
       iex> Sonx.format(:chord_pro, song)
-      "[Am]Hello"
+      "[C]Two bikes"
 
-      iex> song = Sonx.parse!(:chord_pro, "[F#]Hello [Bb]world")
+      iex> song = Sonx.parse!(:chord_pro, "[F#]Two bikes [C#/F]lean against the rail")
       iex> Sonx.format(:chord_pro, song, normalize_chords: true, unicode_accidentals: true)
-      "[F♯]Hello [B♭]world"
+      "[F♯]Two bikes [C♯/F]lean against the rail"
   """
   @spec format(formatter_format(), Song.t(), keyword()) :: String.t()
   def format(format, song, opts \\ []) do
@@ -190,7 +191,7 @@ defmodule Sonx do
 
   ## Examples
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[C]Hello [G]world")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[C]You flip a [G]silver dime")
       iex> transposed = Sonx.transpose(song, 2)
       iex> Sonx.key(transposed)
       "D"
@@ -207,7 +208,7 @@ defmodule Sonx do
 
   ## Examples
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[C]Hello [Am]world")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "{key: C}\\n[C]Take the moon in [Am]tow")
       iex> changed = Sonx.change_key(song, "G")
       iex> Sonx.key(changed)
       "G"
@@ -224,7 +225,7 @@ defmodule Sonx do
 
   ## Examples
 
-      iex> {:ok, song} = Sonx.parse(:chord_pro, "[C#]Hello")
+      iex> {:ok, song} = Sonx.parse(:chord_pro, "[C#]Two bikes")
       iex> flat = Sonx.use_accidental(song, :flat)
       iex> Sonx.get_chords(flat)
       ["Db"]

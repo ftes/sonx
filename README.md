@@ -9,9 +9,12 @@ An Elixir rewrite of [ChordSheetJS](https://github.com/martijnversluis/ChordShee
 
 [![Run in Livebook](https://livebook.dev/badge/v1/blue.svg)](https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fftes%2Fsonx%2Fblob%2Fmain%2Fnotebooks%2Fdemo.livemd)
 
-Start with three short HTML examples, then edit and transpose a song in the
+Start with three short HTML examples, then edit and transpose *Last Ferry* in the
 [interactive demo](notebooks/demo.livemd). Compare HTML with a live Typst preview and download a PDF.
 Typst runs in your browser using WebAssembly.
+
+*Last Ferry* is an original example written for Sonx. Its lyrics and chord
+sheet share Sonx's license (GPL-3.0-or-later).
 
 ## Supported formats
 
@@ -19,11 +22,11 @@ Typst runs in your browser using WebAssembly.
 
 | Format | Atom | Example |
 |--------|------|---------|
-| [ChordPro](https://www.chordpro.org/) | `:chord_pro` | `{title: My Song}\n[Am]Hello` |
-| Chords over words | `:chords_over_words` | `Am\nHello` |
-| Ultimate Guitar | `:ultimate_guitar` | `[Verse]\nAm\nHello` |
-| Typst/[conchord](https://typst.app/universe/package/conchord/) | `:typst` | `[Am] Hello [G] world` |
-| LaTeX ([songs](http://songs.sourceforge.net/) package) | `:latex_songs` | `\beginsong{Title}[by={Artist}]` |
+| [ChordPro](https://www.chordpro.org/) | `:chord_pro` | `{title: Last Ferry}\n[C]Two bikes` |
+| Chords over words | `:chords_over_words` | `C\nTwo bikes` |
+| Ultimate Guitar | `:ultimate_guitar` | `[Verse]\nC\nTwo bikes` |
+| Typst/[conchord](https://typst.app/universe/package/conchord/) | `:typst` | `[C] Two bikes [G/B] lean against the rail` |
+| LaTeX ([songs](http://songs.sourceforge.net/) package) | `:latex_songs` | `\beginsong{Last Ferry}[by={Sonx}]` |
 
 **Output (formatters):**
 
@@ -67,16 +70,16 @@ end
 Parse a ChordPro string, inspect metadata, and format as plain text:
 
 ```elixir
-{:ok, song} = Sonx.parse(:chord_pro, "{title: My Song}\n{key: C}\n[Am]Hello [G]world")
+{:ok, song} = Sonx.parse(:chord_pro, "{title: Last Ferry}\n{key: C}\n[C]Two bikes [G/B]lean against the rail")
 
 Sonx.title(song)
-# => "My Song"
+# => "Last Ferry"
 
 Sonx.get_chords(song)
-# => ["Am", "G"]
+# => ["C", "G/B"]
 
 Sonx.format(:text, song)
-# => "My Song\n\nAm    G\nHello world"
+# => "Last Ferry\n\nC         G/B\nTwo bikes lean against the rail"
 ```
 
 ### Transposing and changing key
@@ -84,11 +87,11 @@ Sonx.format(:text, song)
 ```elixir
 transposed = Sonx.transpose(song, 3)
 Sonx.get_chords(transposed)
-# => ["Cm", "Bb"]
+# => ["Eb", "Bb/D"]
 
 changed = Sonx.change_key(song, "G")
 Sonx.get_chords(changed)
-# => ["Em", "D"]
+# => ["G", "D/F#"]
 ```
 
 With a key directive, Sonx transposes by letter and semitone. For example,
@@ -124,7 +127,7 @@ The bass in `5/6` follows Nashville numbering. Accidentals can be doubled
 ### Switching accidentals
 
 ```elixir
-{:ok, song} = Sonx.parse(:chord_pro, "[C#]Hello")
+{:ok, song} = Sonx.parse(:chord_pro, "[C#]Two bikes")
 flat = Sonx.use_accidental(song, :flat)
 Sonx.get_chords(flat)
 # => ["Db"]

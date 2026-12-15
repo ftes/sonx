@@ -7,14 +7,14 @@ defmodule Sonx.Parser.UltimateGuitarParser do
 
   Example:
       [Verse]
-           C       G
-      Hello world, it's
-           Am      F
-      a beautiful day
+      C         G/B
+      Two bikes lean against the rail
+      Am                F
+      Heads we stay and tails we sail
 
       [Chorus]
-      Am    G    F    C
-      Let it be, let it be
+      F           G7
+      Last ferry, off you go
   """
 
   @behaviour Sonx.Parser

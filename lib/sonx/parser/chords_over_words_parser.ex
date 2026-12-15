@@ -10,14 +10,14 @@ defmodule Sonx.Parser.ChordsOverWordsParser do
 
   Example input:
       ---
-      title: My Song
+      title: Last Ferry
       key: C
       ---
       Verse:
-           C       G
-      Hello world, it's
-           Am      F
-      a beautiful day
+      C         G/B
+      Two bikes lean against the rail
+      Am                F
+      Heads we stay and tails we sail
   """
 
   @behaviour Sonx.Parser

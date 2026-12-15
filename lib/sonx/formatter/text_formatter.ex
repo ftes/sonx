@@ -3,8 +3,8 @@ defmodule Sonx.Formatter.TextFormatter do
   Formats a Song as plain text with chords aligned above lyrics.
 
   Example output:
-      Am       C           G
-      This is  some lyrics here
+      C         G/B
+      Two bikes lean against the rail
   """
 
   @behaviour Sonx.Formatter

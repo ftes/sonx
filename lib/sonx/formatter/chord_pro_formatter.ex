@@ -3,11 +3,11 @@ defmodule Sonx.Formatter.ChordProFormatter do
   Formats a Song back to ChordPro format.
 
   Example output:
-      {title: My Song}
-      {artist: John Doe}
+      {title: Last Ferry}
+      {artist: Sonx}
 
       {start_of_verse}
-      [Am]Hello [C]world
+      [C]Two bikes [G/B]lean against the rail
       {end_of_verse}
   """
 

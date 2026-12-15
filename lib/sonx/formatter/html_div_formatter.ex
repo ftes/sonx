@@ -3,13 +3,17 @@ defmodule Sonx.Formatter.HtmlDivFormatter do
   Formats a Song as HTML using nested `<div>` elements with flexbox layout.
 
   Example output structure:
-      <h1 class="title">Song Title</h1>
+      <h1 class="title">Last Ferry</h1>
       <div class="chord-sheet">
         <div class="paragraph verse">
           <div class="row">
             <div class="column">
               <div class="chord">C</div>
-              <div class="lyrics">Hello </div>
+              <div class="lyrics">Two bikes </div>
+            </div>
+            <div class="column">
+              <div class="chord">G/B</div>
+              <div class="lyrics">lean against the rail</div>
             </div>
           </div>
         </div>
