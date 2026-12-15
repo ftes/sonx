@@ -5,9 +5,9 @@ defmodule Sonx.Formatter.LatexSongsFormatter do
   See http://songs.sourceforge.net/docs.html
 
   Example output:
-      \\beginsong{My Song}[by={Artist}]
+      \\beginsong{Last Ferry}[by={Sonx}]
       \\beginverse
-      \\[Am]Hello \\[G]world
+      \\[C]Two bikes \\[G/B]lean against the rail
       \\endverse
       \\endsong
   """

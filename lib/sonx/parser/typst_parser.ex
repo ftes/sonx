@@ -14,13 +14,13 @@ defmodule Sonx.Parser.TypstParser do
       #import "@preview/conchord:0.4.0": chordify
       #show: chordify
 
-      = Let It Be
-      == The Beatles
+      = Last Ferry
+      == Sonx
 
       === Verse 1
 
-      [C] When I find myself in [G] times of trouble \\
-      [Am] Mother Mary [F] comes to me
+      [C] Two bikes [G/B] lean against the rail \\
+      [Am] Heads we stay and [F] tails we sail
   """
 
   @behaviour Sonx.Parser

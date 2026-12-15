@@ -18,13 +18,19 @@ Kino.nothing()
 
 ## Put chords above the lyrics
 
+*Last Ferry* is an original example written for Sonx. Its lyrics and chord
+sheet share Sonx's license (GPL-3.0-or-later). To play along, try 4/4 time
+with one bar per chord.
+
 In ChordPro, put each chord in brackets just before the syllable where it
 starts. Evaluate this cell to see the result as HTML.
 
 ```elixir
 verse_source = """
-[C]Last boat [G/B]leaves at nine
-[Am]Your hand [F]slips in mine
+[C]Two bikes [G/B]lean against the rail
+[Am]Heads we stay and [F]tails we sail
+[C]You flip a [G]silver dime
+[F]It slips between the [G7]planks this time
 """
 
 verse = Sonx.parse!(:chord_pro, "{key: C}\n" <> verse_source)
@@ -58,8 +64,14 @@ evaluate the cell again. This time the HTML uses a table instead of flexbox.
 
 ```elixir
 chorus = Sonx.parse!(:chords_over_words, """
-F         G7        C
-Hold that light for me
+F           G7
+Last ferry, off you go
+C                Am
+Take the moon in tow
+F                    G7
+We'll ride the coast road slow
+G7                  C
+Last ferry, off you go
 """)
 
 table_css = Sonx.Formatter.HtmlTableFormatter.css_string() <> sheet_style
@@ -182,9 +194,9 @@ resets all three.
    Keep the slider at **+2** and replace `G/B` with `G/D` in the editor.
    Now `G/D` becomes `A/E`: G moves up to A, and D moves up to E.
 2. **Choose where a chord starts.** Switch to **Chords over words** and set the
-   slider to **0**. In the first verse, move `G/B` from above *leaves* to above
-   *at* by inserting seven spaces before it. Open **View source** and select
-   **ChordPro**. You should see `Last boat leaves [G/B]at nine`.
+   slider to **0**. In the first verse, move `G/B` from above *lean* to above
+   *against* by inserting five spaces before it. Open **View source** and select
+   **ChordPro**. You should see `[C]Two bikes lean [G/B]against the rail`.
 3. **Compare chord names with scale degrees.** Switch back to **ChordPro**,
    uncheck **Guitar diagrams** and add `[I]One [V/7]two [vi]three [IV]four`
    on a new line. Move the slider from **0** to **+2**. The first chord of the
@@ -214,7 +226,7 @@ To change the spelling without changing the pitch, use `Sonx.use_accidental/2`.
 Here `C#` and `G#` become `Db` and `Ab`.
 
 ```elixir
-sharp = Sonx.parse!(:chord_pro, "[C#]Hello [G#]world")
+sharp = Sonx.parse!(:chord_pro, "[C#]You flip a [G#]silver dime")
 Sonx.get_chords(Sonx.use_accidental(sharp, :flat))
 ```
 

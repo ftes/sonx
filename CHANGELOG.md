@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- The README, API docs and Livebook now use *Last Ferry*, an original example with a full verse and chorus.
+
 ## [0.2.1] 2026-12-14
 
 ### Added

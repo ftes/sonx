@@ -3,17 +3,17 @@ defmodule Sonx.Formatter.HtmlTableFormatter do
   Formats a Song as HTML using `<table>` elements.
 
   Example output structure:
-      <h1 class="title">Song Title</h1>
+      <h1 class="title">Last Ferry</h1>
       <div class="chord-sheet">
         <div class="paragraph verse">
           <table class="row">
             <tr>
               <td class="chord">C</td>
-              <td class="chord">G</td>
+              <td class="chord">G/B</td>
             </tr>
             <tr>
-              <td class="lyrics">Hello </td>
-              <td class="lyrics">world</td>
+              <td class="lyrics">Two bikes </td>
+              <td class="lyrics">lean against the rail</td>
             </tr>
           </table>
         </div>

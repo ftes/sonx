@@ -19,9 +19,9 @@ defmodule Sonx.Parser.LatexSongsParser do
   scripture blocks, index commands) are skipped gracefully.
 
   Example input:
-      \\beginsong{Let It Be}[by={The Beatles}]
+      \\beginsong{Last Ferry}[by={Sonx}]
       \\beginverse
-      \\[C]When I find myself in \\[G]times of trouble
+      \\[C]Two bikes \\[G/B]lean against the rail
       \\endverse
       \\endsong
   """

@@ -5,12 +5,12 @@ defmodule Sonx.Formatter.UltimateGuitarFormatter do
 
   Example output:
       [Verse]
-      Am       C           G
-      This is  some lyrics here
+      C         G/B
+      Two bikes lean against the rail
 
       [Chorus]
-      F        G
-      Let it   be
+      F           G7
+      Last ferry, off you go
   """
 
   @behaviour Sonx.Formatter

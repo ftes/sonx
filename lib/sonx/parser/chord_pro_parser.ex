@@ -3,8 +3,8 @@ defmodule Sonx.Parser.ChordProParser do
   Parses ChordPro format chord sheets into Song structs.
 
   Supports:
-  - Directives: `{title: My Song}`, `{start_of_chorus}`, etc.
-  - Inline chords: `[Am]lyrics here`
+  - Directives: `{title: Last Ferry}`, `{start_of_chorus}`, etc.
+  - Inline chords: `[C]Two bikes [G/B]lean against the rail`
   - Annotations: `[*annotation]lyrics`
   - Comments: `# comment text`
   - Ternary meta expressions: `%{variable|true|false}`
