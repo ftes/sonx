@@ -3,8 +3,11 @@ defmodule Sonx.Formatter.ChordsOverWordsFormatter do
   Formats a Song as chords-over-words plain text with a metadata header.
 
   Example output:
+
+      ---
       title: Last Ferry
       artist: Sonx
+      ---
 
       C         G/B
       Two bikes lean against the rail

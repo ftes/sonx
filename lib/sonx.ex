@@ -162,9 +162,9 @@ defmodule Sonx do
       iex> Sonx.format(:chord_pro, song)
       "[C]Two bikes"
 
-      iex> song = Sonx.parse!(:chord_pro, "[F#]Two bikes [C#/F]lean against the rail")
+      iex> song = Sonx.parse!(:chord_pro, "[F#]Two bikes [C#/E#]lean against the rail")
       iex> Sonx.format(:chord_pro, song, normalize_chords: true, unicode_accidentals: true)
-      "[F♯]Two bikes [C♯/F]lean against the rail"
+      "[F♯]Two bikes [C♯/E♯]lean against the rail"
   """
   @spec format(formatter_format(), Song.t(), keyword()) :: String.t()
   def format(format, song, opts \\ []) do
