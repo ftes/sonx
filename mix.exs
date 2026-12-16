@@ -21,7 +21,7 @@ defmodule Sonx.MixProject do
       dialyzer: [
         plt_local_path: "priv/plts/project.plt",
         plt_core_path: "priv/plts/core.plt",
-        plt_add_apps: [:mix, :ex_unit]
+        plt_add_apps: [:mix]
       ]
     ]
   end
@@ -34,6 +34,7 @@ defmodule Sonx.MixProject do
         lint: :test,
         check: :test,
         precommit: :test,
+        "fuzz.all": :test,
         "test.integration": :test
       ]
     ]
@@ -125,11 +126,10 @@ defmodule Sonx.MixProject do
         do: ~w(chord harmony chord_pro typst latex_songs chords_over_words ultimate_guitar),
         else: targets
 
-    mix = ["env", "MIX_TARGET=fuzz", "MIX_ENV=test", "mix"]
-    Mix.Task.run("cmd", mix ++ ["compile"])
+    Mix.Task.run("compile")
 
     Enum.each(targets, fn target ->
-      Mix.Task.rerun("cmd", mix ++ ["fuzz", "test/parser/fuzz_test.exs:fuzz #{target}", "--max-time", budget])
+      Mix.Task.rerun("fuzz", ["test/parser/fuzz_test.exs:fuzz #{target}", "--max-time", budget])
     end)
   end
 
@@ -140,7 +140,7 @@ defmodule Sonx.MixProject do
       {:jason, "~> 1.4"},
       {:typedstruct, "~> 0.5 or ~> 0.6"},
       {:stream_data, "~> 1.4", only: :test},
-      {:ex_fuzz, "~> 0.2.2", only: :test, targets: :fuzz},
+      {:ex_fuzz, "~> 0.2.2", only: :test},
       {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},

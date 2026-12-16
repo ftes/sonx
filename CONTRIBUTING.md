@@ -36,9 +36,9 @@ Run one file with `mix test test/parser/chord_line_test.exs`. Add `--seed <seed>
 a property failure. `Sonx.Fixtures` pairs each sample song with its five input formats for
 round trips and PDF compilation.
 
-`mix test` checks the curated fuzz seeds with plain ExUnit. Active fuzzing uses a separate
-Mix target so only fuzz runs compile ExFuzz and its native engine (macOS or Linux, x86-64
-or ARM64). After parser or music theory changes, run the affected targets, for example:
+`mix test` runs ExFuzz in replay mode: it checks the declared seeds and saved failures.
+ExFuzz ships prebuilt native libraries for macOS and Linux on x86-64 and ARM64.
+After parser or music theory changes, actively fuzz the affected targets, for example:
 
 ```sh
 mix fuzz.all chord_pro --max-time 60000
@@ -47,8 +47,8 @@ mix fuzz.all chord harmony --max-time 60000
 
 The budget is milliseconds per target. Use any input format, `chord` for raw strings
 seeded with the suffix mapping, or `harmony` for transposition and notation conversions.
-Replay failures saved under `test/fixtures/fuzz/` with `MIX_TARGET=fuzz mix test test/parser/fuzz_test.exs`.
-Reduce failures to ordinary regression tests or shared seeds so CI covers them.
+Run `mix test --only fuzz` to replay just the fuzz tests. Commit reduced failures from
+`test/fixtures/fuzz/` or turn them into explicit regression tests.
 
 `mix test.integration` needs `typst`, `pdflatex` with the `songs` package, and `chordpro`
 (`App::Music::ChordPro` on CPAN). Run one tool with `mix test --only typst`,
