@@ -120,13 +120,12 @@ defmodule Sonx.MixProject do
   defp fuzz_all(args) do
     {opts, targets} = OptionParser.parse!(args, strict: [max_time: :integer])
     budget = Integer.to_string(Keyword.get(opts, :max_time, 300_000))
+    Mix.Task.run("compile")
 
     targets =
       if targets == [],
-        do: ~w(chord harmony chord_pro typst latex_songs chords_over_words ultimate_guitar),
+        do: ["chord", "harmony" | Enum.map(Sonx.Fixtures.formats(), &Atom.to_string/1)],
         else: targets
-
-    Mix.Task.run("compile")
 
     Enum.each(targets, fn target ->
       Mix.Task.rerun("fuzz", ["test/parser/fuzz_test.exs:fuzz #{target}", "--max-time", budget])
