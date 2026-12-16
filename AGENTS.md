@@ -82,7 +82,7 @@ The ChordSheetJS source is at `ChordSheetJS/` (git submodule). Key files for cro
 ## Workflow
 
 - When adding features or making user-visible changes, update `CHANGELOG.md` (under `[Unreleased]`) and `README.md`
-- Keep `CLAUDE.md` in sync: module layout, any new conventions
+- Keep `AGENTS.md` in sync: module layout, any new conventions
 
 ## Known pitfalls when porting from JS
 
