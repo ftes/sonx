@@ -34,6 +34,7 @@ defmodule Sonx.MixProject do
         lint: :test,
         check: :test,
         precommit: :test,
+        "fuzz.all": :test,
         "test.integration": :test
       ]
     ]
@@ -111,8 +112,24 @@ defmodule Sonx.MixProject do
       ],
       check: ["lint", "test --warnings-as-errors"],
       precommit: ["check"],
+      "fuzz.all": &fuzz_all/1,
       "test.integration": ["test --only integration --warnings-as-errors"]
     ]
+  end
+
+  defp fuzz_all(args) do
+    {opts, targets} = OptionParser.parse!(args, strict: [max_time: :integer])
+    budget = Integer.to_string(Keyword.get(opts, :max_time, 300_000))
+    Mix.Task.run("compile")
+
+    targets =
+      if targets == [],
+        do: ["chord", "harmony" | Enum.map(Sonx.Fixtures.formats(), &Atom.to_string/1)],
+        else: targets
+
+    Enum.each(targets, fn target ->
+      Mix.Task.rerun("fuzz", ["test/parser/fuzz_test.exs:fuzz #{target}", "--max-time", budget])
+    end)
   end
 
   defp deps do
@@ -122,6 +139,7 @@ defmodule Sonx.MixProject do
       {:jason, "~> 1.4"},
       {:typedstruct, "~> 0.5 or ~> 0.6"},
       {:stream_data, "~> 1.4", only: :test},
+      {:ex_fuzz, "~> 0.2.2", only: :test},
       {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},

@@ -122,7 +122,7 @@ uses fixed do (`Do` is always C).
 In Roman notation, a second numeral names a local tonic: `V/vi` in C is E,
 the dominant of Am. Use a digit for a bass degree: `V/6` in C means `G/A`.
 The bass in `5/6` follows Nashville numbering. Accidentals can be doubled
-(`F##`, `Bbb`).
+(`F##`, `Bbb`), including mixed ASCII and Unicode marks (`F#♯`, `B♭b`).
 
 ### Switching accidentals
 

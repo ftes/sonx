@@ -7,17 +7,9 @@ defmodule Sonx.Parser.ChordParser do
 
   alias Sonx.{Chord, Key}
 
-  accidental =
-    choice([
-      string("##"),
-      string("bb"),
-      string("♯♯") |> replace("##"),
-      string("♭♭") |> replace("bb"),
-      string("#"),
-      string("b"),
-      string("♯") |> replace("#"),
-      string("♭") |> replace("b")
-    ])
+  sharp = choice([string("#"), string("♯") |> replace("#")])
+  flat = choice([string("b"), string("♭") |> replace("b")])
+  accidental = choice([sharp |> optional(sharp), flat |> optional(flat)])
 
   # Match longer names first. Fadd9 and Faug start with F, not Fa.
   solfege =
