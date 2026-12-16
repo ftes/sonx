@@ -9,6 +9,7 @@ Elixir port of [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) (
 - `mix check` — lint and test, as in GitHub Actions (`mix precommit` is an alias)
 - `mix lint` — format check, dependencies, compile, strict Credo, docs, Hex package build and Dialyzer
 - `mix test` — doctests, unit, round-trip and property tests
+- `mix fuzz.all` — run locally before releases (5 minutes per target). After parser or music theory changes, run affected targets, e.g. `mix fuzz.all chord harmony --max-time 60000`. Add reduced regressions to ordinary tests.
 - `mix test.integration` — compile PDFs with Typst, LaTeX and ChordPro (see `CONTRIBUTING.md`)
 - `mix format` — uses Quokka plugin
 - `mix credo --strict` — zero issues expected

@@ -21,7 +21,7 @@ defmodule Sonx.MixProject do
       dialyzer: [
         plt_local_path: "priv/plts/project.plt",
         plt_core_path: "priv/plts/core.plt",
-        plt_add_apps: [:mix]
+        plt_add_apps: [:mix, :ex_unit]
       ]
     ]
   end
@@ -111,8 +111,26 @@ defmodule Sonx.MixProject do
       ],
       check: ["lint", "test --warnings-as-errors"],
       precommit: ["check"],
+      "fuzz.all": &fuzz_all/1,
       "test.integration": ["test --only integration --warnings-as-errors"]
     ]
+  end
+
+  defp fuzz_all(args) do
+    {opts, targets} = OptionParser.parse!(args, strict: [max_time: :integer])
+    budget = Integer.to_string(Keyword.get(opts, :max_time, 300_000))
+
+    targets =
+      if targets == [],
+        do: ~w(chord harmony chord_pro typst latex_songs chords_over_words ultimate_guitar),
+        else: targets
+
+    mix = ["env", "MIX_TARGET=fuzz", "MIX_ENV=test", "mix"]
+    Mix.Task.run("cmd", mix ++ ["compile"])
+
+    Enum.each(targets, fn target ->
+      Mix.Task.rerun("cmd", mix ++ ["fuzz", "test/parser/fuzz_test.exs:fuzz #{target}", "--max-time", budget])
+    end)
   end
 
   defp deps do
@@ -122,7 +140,7 @@ defmodule Sonx.MixProject do
       {:jason, "~> 1.4"},
       {:typedstruct, "~> 0.5 or ~> 0.6"},
       {:stream_data, "~> 1.4", only: :test},
-      {:ex_fuzz, "~> 0.2.2", only: :test},
+      {:ex_fuzz, "~> 0.2.2", only: :test, targets: :fuzz},
       {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
