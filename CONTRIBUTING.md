@@ -36,6 +36,11 @@ Run one file with `mix test test/parser/chord_line_test.exs`. Add `--seed <seed>
 a property failure. `Sonx.Fixtures` pairs each sample song with its five input formats for
 round trips and PDF compilation.
 
+`mix test --only fuzz` replays the ExFuzz seeds and saved failures. To mutate inputs for
+one minute, run `MIX_ENV=test mix fuzz test/parser/fuzz_test.exs:"fuzz chord_pro" --max-time 60000`.
+Replace `chord_pro` with another input format or `chord`. ExFuzz saves failures under
+`test/fixtures/fuzz/`; reduce them to small regression cases before committing.
+
 `mix test.integration` needs `typst`, `pdflatex` with the `songs` package, and `chordpro`
 (`App::Music::ChordPro` on CPAN). Run one tool with `mix test --only typst`,
 `mix test --only latex_songs` or `mix test --only chord_pro`.

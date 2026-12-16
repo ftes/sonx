@@ -122,6 +122,7 @@ defmodule Sonx.MixProject do
       {:jason, "~> 1.4"},
       {:typedstruct, "~> 0.5 or ~> 0.6"},
       {:stream_data, "~> 1.4", only: :test},
+      {:ex_fuzz, "~> 0.2.2", only: :test},
       {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},

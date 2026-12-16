@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - The README, API docs and Livebook now use *Last Ferry*, an original example with a full verse and chorus.
 
+### Fixed
+- Chords with mixed ASCII and Unicode double accidentals (`F♭b`, `C#♯`) now keep their pitch across formatting and reparsing.
+
 ## [0.2.1] 2026-12-14
 
 ### Added
