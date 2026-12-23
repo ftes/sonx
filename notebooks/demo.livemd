@@ -1,4 +1,4 @@
-<!-- livebook:{"file_entries":[{"type":"attachment","name":"main.js"}]} -->
+<!-- livebook:{"file_entries":[{"type":"attachment","name":"main.js"},{"type":"attachment","name":"keys.png"},{"type":"attachment","name":"score.png"}]} -->
 
 # Sonx · Rehearsal room
 
@@ -56,6 +56,15 @@ sheets =
 Kino.Layout.grid(sheets, columns: 2)
 ```
 
+Here is the HTML for the original verse alongside both transpositions:
+
+![Last Ferry in C, D and B-flat, with the bass note changing from B to C-sharp to A](files/keys.png)
+
+For comparison, this is the same verse in C typeset with Typst using
+`Sonx.format(:typst, verse)`. The editor below lets you preview both formats.
+
+![Typeset verse in C with chords above the lyrics](files/score.png)
+
 ## Start with plain text
 
 Already have chords on a line above the words? Sonx uses their positions to
@@ -85,7 +94,7 @@ Evaluate the cell below to open *Last Ferry* in the editor. Livebook runs
 the earlier examples first, then combines their verse and chorus into one song.
 
 The editor uses the `main.js` attachment. Open the notebook by URL or keep
-`files/main.js` beside `demo.livemd` when downloading it locally.
+the `files/` directory beside `demo.livemd` when downloading it locally.
 
 The Typst preview downloads [Typst.ts](https://github.com/Myriad-Dreamin/typst.ts),
 its WebAssembly modules and fonts from jsDelivr, and
