@@ -62,6 +62,7 @@ defmodule Sonx.MixProject do
     [
       main: "readme",
       extras: ["README.md", "notebooks/demo.livemd", "CHANGELOG.md"],
+      assets: %{"notebooks/files" => "files"},
       source_ref: "v#{@version}",
       groups_for_modules: [
         "Public API": [Sonx, Sonx.Chord, Sonx.Key],
